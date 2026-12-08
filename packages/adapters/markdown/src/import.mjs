@@ -104,11 +104,13 @@ function isListMarker(line) {
 function listMarker(line) {
   const m = line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
   if (!m) return null;
-  return { indent: m[1].length, ordered: /\d/.test(m[2]), text: m[3] };
+  const ordered = /\d/.test(m[2]);
+  return { indent: m[1].length, ordered, number: ordered ? Number.parseInt(m[2], 10) : undefined, text: m[3] };
 }
 
 function isTableSeparator(line) {
-  return /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+  const cells = splitRow(line);
+  return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
 }
 
 function splitRow(line) {
@@ -157,8 +159,7 @@ function startsBlock(line) {
     !!headingLevel(line) ||
     isRule(line) ||
     isListMarker(line) ||
-    /^```/.test(line) ||
-    /^\s*\|/.test(line)
+    /^```/.test(line)
   );
 }
 
@@ -200,7 +201,8 @@ export function importMarkdown(source) {
       const rows = [{ cells: header.map((c) => ({ blocks: [{ type: "paragraph", runs: paragraphRuns(c) }] })) }];
       while (i < lines.length && /^\s*\|/.test(lines[i])) {
         const cells = splitRow(lines[i]);
-        rows.push({ cells: cells.map((c) => ({ blocks: [{ type: "paragraph", runs: paragraphRuns(c) }] })) });
+        while (cells.length < header.length) cells.push("");
+        rows.push({ cells: cells.slice(0, header.length).map((c) => ({ blocks: [{ type: "paragraph", runs: paragraphRuns(c) }] })) });
         i++;
       }
       const table = { type: "table", columns: header.length, rows };
@@ -228,6 +230,7 @@ export function importMarkdown(source) {
 function parseList(lines, start, diagnostics) {
   const first = listMarker(lines[start]);
   const indent = first.indent;
+  const startNumber = first.ordered ? first.number : undefined;
   let kind = first.ordered ? "ordered" : "bullet";
   const items = [];
   let i = start;
@@ -259,10 +262,10 @@ function parseList(lines, start, diagnostics) {
         let j = i + 1;
         while (j < lines.length && !lines[j].trim()) j++;
         const after = j < lines.length ? listMarker(lines[j]) : null;
-        if (after && after.indent === indent) { i = j; break; }
+        if (after && after.indent === indent && after.ordered === first.ordered) { i = j; break; }
         i = j;
         flush(bodyLines, checked, extra);
-        return { block: makeList(kind, items, indent), next: i };
+        return { block: makeList(kind, items, indent, startNumber), next: i };
       }
       const nested = listMarker(next);
       if (nested && nested.indent > indent) {
@@ -280,11 +283,11 @@ function parseList(lines, start, diagnostics) {
     flush(bodyLines, checked, extra);
     if (i < lines.length) {
       const m2 = listMarker(lines[i]);
-      if (!m2 || m2.indent !== indent) break;
+      if (!m2 || m2.indent !== indent || m2.ordered !== first.ordered) break;
     }
   }
 
-  return { block: makeList(kind, items, indent), next: i };
+  return { block: makeList(kind, items, indent, startNumber), next: i };
 }
 
 function makeItem(bodyLines, checked, extraBlocks) {
@@ -293,6 +296,12 @@ function makeItem(bodyLines, checked, extraBlocks) {
   return item;
 }
 
-function makeList(kind, items, indent) {
-  return { type: "list", kind, ...(indent ? { meta: { md: { indent } } } : {}), items };
+function makeList(kind, items, indent, start) {
+  return {
+    type: "list",
+    kind,
+    ...(kind === "ordered" && start !== undefined && start !== 1 ? { start } : {}),
+    ...(indent ? { meta: { md: { indent } } } : {}),
+    items,
+  };
 }

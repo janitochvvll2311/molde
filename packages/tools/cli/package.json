@@ -33,5 +33,16 @@
     "type": "git",
     "url": "git+https://github.com/janitochvvll2311/molde.git",
     "directory": "packages/tools/cli"
-  }
+  },
+  "homepage": "https://github.com/janitochvvll2311/molde#readme",
+  "bugs": {
+    "url": "https://github.com/janitochvvll2311/molde/issues"
+  },
+  "keywords": [
+    "template-engine",
+    "cli",
+    "markdown",
+    "google-docs",
+    "bun"
+  ]
 }

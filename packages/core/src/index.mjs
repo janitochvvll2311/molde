@@ -32,28 +32,64 @@ function mergeMarks(base = [], extra = []) {
   return out;
 }
 
-// Interpreta **negritas**, *itálicas* y ***ambas*** en los valores de datos.
+const INLINE_PATTERNS = [
+  { re: /^\*\*\*([\s\S]+?)\*\*\*/, marks: [{ type: "bold" }, { type: "italic" }] },
+  { re: /^\*\*([\s\S]+?)\*\*/, marks: [{ type: "bold" }] },
+  { re: /^\*([^*\n]+)\*/, marks: [{ type: "italic" }] },
+  { re: /^(?<![A-Za-z0-9])_([^_\n]+)_(?![A-Za-z0-9])/, marks: [{ type: "italic" }] },
+  { re: /^~~([\s\S]+?)~~/, marks: [{ type: "strike" }] },
+  { re: /^`([^`\n]+)`/, marks: [{ type: "code" }], raw: true },
+  { re: /^<u>([\s\S]+?)<\/u>/, marks: [{ type: "underline" }] },
+  { re: /^\[([^\]]+)\]\(([^)\s]+)\)/, link: true },
+];
+
+// Interpreta el subconjunto inline que usan los valores de datos:
+// **negrita**, *itálica*, ~~tachado~~, `código`, [link](url), <u>subrayado</u>.
 function mdRuns(text, baseMarks = [], meta) {
   if (!text) return [];
   const out = [];
-  const push = (t, extra = []) => {
+  const push = (t, marks) => {
     if (!t) return;
-    const run = { text: t, marks: mergeMarks(baseMarks, extra) };
+    const run = { text: t, marks: mergeMarks(baseMarks, marks) };
     if (meta) run.meta = meta;
     out.push(run);
   };
-  const re = /\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*\n]+)\*|_([^_\n]+)_/g;
-  let last = 0;
-  let m;
-  while ((m = re.exec(text))) {
-    push(text.slice(last, m.index));
-    if (m[1] !== undefined) push(m[1], [{ type: "bold" }, { type: "italic" }]);
-    else if (m[2] !== undefined) push(m[2], [{ type: "bold" }]);
-    else push(m[3] ?? m[4], [{ type: "italic" }]);
-    last = re.lastIndex;
-  }
-  push(text.slice(last));
-  return out;
+  const parse = (src, marks) => {
+    let buf = "";
+    let i = 0;
+    const flush = () => {
+      if (buf) {
+        push(buf, marks);
+        buf = "";
+      }
+    };
+    while (i < src.length) {
+      if (src[i] === "\\" && i + 1 < src.length) {
+        buf += src[i + 1];
+        i += 2;
+        continue;
+      }
+      const rest = src.slice(i);
+      let matched = false;
+      for (const p of INLINE_PATTERNS) {
+        const m = p.re.exec(rest);
+        if (!m) continue;
+        flush();
+        if (p.link) push(m[1], [...marks, { type: "link", href: m[2] }]);
+        else if (p.raw) push(m[1], [...marks, ...p.marks]);
+        else parse(m[1], [...marks, ...p.marks]);
+        i += m[0].length;
+        matched = true;
+        break;
+      }
+      if (matched) continue;
+      buf += src[i];
+      i++;
+    }
+    flush();
+  };
+  parse(text, []);
+  return mergeRuns(out);
 }
 
 function sliceRuns(runs, a, b) {
@@ -69,10 +105,6 @@ function sliceRuns(runs, a, b) {
     if (to > from) out.push({ ...r, text: text.slice(from - start, to - start), marks: r.marks ?? [] });
   }
   return out;
-}
-
-function marksAt(runs, idx) {
-  return runAt(runs, idx)?.marks ?? [];
 }
 
 function runAt(runs, idx) {
@@ -165,7 +197,7 @@ function parseNodes(blocks, templateId, diagnostics) {
         }
         const bodyNodes = parseNodes(blocks.slice(i + 1, j), templateId, diagnostics);
         if (bodyNodes.length === 1 && bodyNodes[0].k === "list") {
-          out.push({ k: "listFor", path: m[1].trim(), kind: bodyNodes[0].kind, meta: bodyNodes[0].meta, items: bodyNodes[0].items });
+          out.push({ k: "listFor", path: m[1].trim(), kind: bodyNodes[0].kind, ...(bodyNodes[0].start ? { start: bodyNodes[0].start } : {}), meta: bodyNodes[0].meta, items: bodyNodes[0].items });
         } else {
           out.push({ k: "foreach", path: m[1].trim(), body: bodyNodes });
         }
@@ -185,7 +217,17 @@ function parseNodes(blocks, templateId, diagnostics) {
     if (block.type === "table") { out.push(parseTable(block, templateId, diagnostics)); i++; continue; }
     if (block.type === "heading" || block.type === "paragraph") { out.push(parseInlineBlock(block, diagnostics)); i++; continue; }
     if (block.type === "list") {
-      out.push({ k: "list", kind: block.kind, meta: block.meta, items: (block.items ?? []).map((it) => parseNodes(it.blocks ?? [], templateId, diagnostics)) });
+      out.push({
+        k: "list",
+        kind: block.kind,
+        ...(block.start ? { start: block.start } : {}),
+        meta: block.meta,
+        items: (block.items ?? []).map((it) => ({
+          blocks: parseNodes(it.blocks ?? [], templateId, diagnostics),
+          ...(it.checked !== undefined ? { checked: it.checked } : {}),
+          ...(it.meta ? { meta: it.meta } : {}),
+        })),
+      });
       i++;
       continue;
     }
@@ -220,13 +262,13 @@ function parseInline(text, runs, start, end, stopAtEnd, diagnostics) {
   while (i < end) {
     if (stopAtEnd && text.startsWith("@endforeach", i)) {
       flush(i);
-      return { segments, next: i + "@endforeach".length };
+      return { segments, next: i + "@endforeach".length, closed: true };
     }
     if (text.startsWith("@@", i)) { i += 2; continue; }
     if (text.startsWith("{{", i)) {
       flush(i);
       const close = text.indexOf("}}", i + 2);
-      if (close < 0) { diagnostics.push(diag("UNCLOSED_VARIABLE", "Falta }} en una variable")); break; }
+      if (close < 0) { diagnostics.push(diag("UNCLOSED_VARIABLE", "Falta }} en una variable")); lit = i; break; }
       const v = parseVar(text.slice(i + 2, close));
       const at = runAt(runs, i);
       segments.push({ k: "var", ...v, marks: at?.marks ?? [], ...(at?.meta ? { meta: at.meta } : {}) });
@@ -240,6 +282,7 @@ function parseInline(text, runs, start, end, stopAtEnd, diagnostics) {
         flush(i);
         const bodyStart = i + m[0].length;
         const res = parseInline(text, runs, bodyStart, end, true, diagnostics);
+        if (!res.closed) diagnostics.push(diag("UNCLOSED_FOREACH", "Falta @endforeach en un foreach inline"));
         segments.push({ k: "inlineFor", path: m[1].trim(), body: res.segments });
         i = res.next;
         lit = i;
@@ -249,7 +292,7 @@ function parseInline(text, runs, start, end, stopAtEnd, diagnostics) {
     i++;
   }
   flush(end);
-  return { segments, next: end };
+  return { segments, next: end, closed: false };
 }
 
 function directiveInRow(row, re) {
@@ -345,10 +388,15 @@ function normalizeRuns(runs = []) {
 }
 
 function capitalizeFirstLetter(runs) {
-  const first = runs.find((r) => (r.text ?? "").length);
-  if (!first) return;
-  const up = first.text[0].toLocaleUpperCase("es");
-  if (up !== first.text[0]) first.text = up + first.text.slice(1);
+  for (const run of runs) {
+    const text = run.text ?? "";
+    const idx = text.search(/\S/);
+    if (idx < 0) continue;
+    const ch = text[idx];
+    const up = ch.toLocaleUpperCase("es");
+    if (up !== ch) run.text = text.slice(0, idx) + up + text.slice(idx + 1);
+    return;
+  }
 }
 
 function tidyTrailingPeriods(runs) {
@@ -372,7 +420,7 @@ export function renderTemplate(templateId, data, templates, options = {}) {
     if (!empty) break;
     blocks.pop();
   }
-  return { blocks: mergeBlocks(blocks), diagnostics };
+  return { blocks, diagnostics };
 }
 
 function renderNodes(nodes, scope, templateId, ctx) {
@@ -424,17 +472,18 @@ function renderNodes(nodes, scope, templateId, ctx) {
       const items = [];
       list.forEach((item, i) => {
         const child = { data: item, parent: scope, index: i, number: i + 1 };
-        for (const it of node.items) items.push({ blocks: renderNodes(it, child, templateId, ctx) });
+        for (const it of node.items) items.push({ ...it, blocks: renderNodes(it.blocks, child, templateId, ctx) });
       });
-      out.push({ type: "list", kind: node.kind, ...(node.meta ? { meta: node.meta } : {}), items });
+      out.push({ type: "list", kind: node.kind, ...(node.start ? { start: node.start } : {}), ...(node.meta ? { meta: node.meta } : {}), items });
       continue;
     }
     if (node.k === "list") {
       out.push({
         type: "list",
         kind: node.kind,
+        ...(node.start ? { start: node.start } : {}),
         ...(node.meta ? { meta: node.meta } : {}),
-        items: node.items.map((blocks) => ({ blocks: renderNodes(blocks, scope, templateId, ctx) })),
+        items: node.items.map((item) => ({ ...item, blocks: renderNodes(item.blocks, scope, templateId, ctx) })),
       });
       continue;
     }
@@ -505,8 +554,4 @@ function renderSegments(segments, scope, templateId, ctx) {
     }
   }
   return mergeRuns(runs);
-}
-
-function mergeBlocks(blocks) {
-  return blocks;
 }

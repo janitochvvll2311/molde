@@ -207,3 +207,112 @@ test("conserva marcas al sustituir", () => {
   const { blocks } = renderTemplate("T", { name: "Ana" }, set);
   expect(blocks[0].runs[1]).toEqual({ text: "Ana", marks: [{ type: "bold" }] });
 });
+
+test("interpreta marcas inline completas en los valores", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{texto}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate(
+    "T",
+    { texto: "**b** *i* ~~s~~ `c` [l](https://x.y) <u>u</u>" },
+    set,
+  );
+  expect(blocks[0].runs.map((r) => [r.text, r.marks])).toEqual([
+    ["B", [{ type: "bold" }]],
+    [" ", []],
+    ["i", [{ type: "italic" }]],
+    [" ", []],
+    ["s", [{ type: "strike" }]],
+    [" ", []],
+    ["c", [{ type: "code" }]],
+    [" ", []],
+    ["l", [{ type: "link", href: "https://x.y" }]],
+    [" ", []],
+    ["u", [{ type: "underline" }]],
+  ]);
+});
+
+test("no confunde guiones bajos dentro de palabras en valores", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{texto}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", { texto: "snake_case y _esto si_" }, set);
+  expect(blocks[0].runs[0].text).toBe("Snake_case y ");
+  expect(blocks[0].runs[1]).toEqual({ text: "esto si", marks: [{ type: "italic" }] });
+});
+
+test("diagnostica un foreach inline sin cierre", () => {
+  const diagnostics = [];
+  parseTemplateSet([p("@template T"), p("Hola @foreach {{items}}{{this}}"), p("@endtemplate")], diagnostics);
+  expect(diagnostics.some((d) => d.code === "UNCLOSED_FOREACH")).toBe(true);
+});
+
+test("conserva checked y start de las listas al renderizar", () => {
+  const list = {
+    type: "list",
+    kind: "checkbox",
+    items: [{ blocks: [p("{{title}}")], checked: true }],
+  };
+  const set = parseTemplateSet([p("@template T"), list, p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", { title: "hecho" }, set);
+  expect(blocks[0].items[0].checked).toBe(true);
+
+  const ordered = {
+    type: "list",
+    kind: "ordered",
+    start: 3,
+    items: [{ blocks: [p("tres")] }],
+  };
+  const set2 = parseTemplateSet([p("@template L"), ordered, p("@endtemplate")]);
+  const { blocks: blocks2 } = renderTemplate("L", {}, set2);
+  expect(blocks2[0].start).toBe(3);
+});
+
+test("conserva checked en listFor", () => {
+  const list = {
+    type: "list",
+    kind: "checkbox",
+    items: [{ blocks: [p("{{title}}")], checked: true }],
+  };
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@foreach {{items}}"),
+    list,
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { blocks } = renderTemplate("T", { items: [{ title: "a" }, { title: "b" }] }, set);
+  expect(blocks[0].type).toBe("list");
+  expect(blocks[0].items.length).toBe(2);
+  expect(blocks[0].items[0].checked).toBe(true);
+  expect(blocks[0].items[1].checked).toBe(true);
+});
+
+test("no duplica texto antes de una variable sin cierre", () => {
+  const diagnostics = [];
+  const set = parseTemplateSet([p("@template T"), p("Hola {{x"), p("@endtemplate")], diagnostics);
+  const { blocks } = renderTemplate("T", {}, set);
+  expect(text(blocks[0])).toBe("Hola {{x");
+  expect(diagnostics.some((d) => d.code === "UNCLOSED_VARIABLE")).toBe(true);
+});
+
+test("@use detecta recursión", () => {
+  const set = parseTemplateSet([p("@template A"), p("@use A {{this}}"), p("@endtemplate")]);
+  const { diagnostics } = renderTemplate("A", {}, set);
+  expect(diagnostics.some((d) => d.code === "RECURSION_LIMIT")).toBe(true);
+});
+
+test("renderTemplate avisa si falta la plantilla", () => {
+  const { blocks, diagnostics } = renderTemplate("NOPE", {}, {});
+  expect(blocks).toEqual([]);
+  expect(diagnostics[0].code).toBe("TEMPLATE_NOT_FOUND");
+});
+
+test("capitaliza aunque haya espacios delante", () => {
+  const block = { type: "paragraph", runs: [{ text: "  " }, { text: "hola" }] };
+  const set = parseTemplateSet([p("@template T"), block, p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", {}, set);
+  expect(text(blocks[0])).toBe("  Hola");
+});
+
+test("default con dos puntos escapados", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{x:uno\\:dos}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", {}, set);
+  expect(text(blocks[0])).toBe("Uno:dos");
+});

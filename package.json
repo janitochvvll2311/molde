@@ -15,8 +15,8 @@
     "test": "bun test",
     "cli": "bun packages/tools/cli/src/cli.mjs",
     "e2e": "bun scripts/e2e.mjs",
-    "publish:dry": "bun publish --recursive --access public --dry-run",
-    "publish": "bun publish --recursive --access public"
+    "publish:dry": "bun test && bun publish --recursive --access public --dry-run",
+    "publish": "bun test && bun publish --recursive --access public"
   },
   "author": "Juan Chávez",
   "license": "MIT",

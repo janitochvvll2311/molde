@@ -115,3 +115,24 @@ test("conserva estilos de listas, filas y celdas", () => {
   expect(blocks[1].kind).toBe("checkbox");
   expect(blocks[1].items[0].blocks[0].meta.docs.paragraphStyle.indentStart).toEqual({ magnitude: 36, unit: "PT" });
 });
+
+test("importa una regla horizontal", () => {
+  const el = {
+    startIndex: 1,
+    paragraph: { paragraphStyle: {}, elements: [{ horizontalRule: {} }] },
+  };
+  const { blocks } = importTab(tabOf([el]), {});
+  expect(blocks[0].type).toBe("rule");
+});
+
+test("importa un párrafo vacío con borde inferior como regla", () => {
+  const el = {
+    startIndex: 1,
+    paragraph: {
+      paragraphStyle: { borderBottom: { width: { magnitude: 1, unit: "PT" } } },
+      elements: [],
+    },
+  };
+  const { blocks } = importTab(tabOf([el]), {});
+  expect(blocks[0].type).toBe("rule");
+});

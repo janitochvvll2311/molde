@@ -25,7 +25,7 @@ adaptador usa su propio namespace. El core tampoco conoce el transporte de Docs.
 ```js
 { type: "heading", level: 1..6, runs, align?, borderBottom?, meta? }
 { type: "paragraph", runs, align?, borderBottom?, meta? }
-{ type: "list", kind: "checkbox"|"bullet"|"ordered", items: [{ blocks, checked?, meta? }], meta? }
+{ type: "list", kind: "checkbox"|"bullet"|"ordered", start?, items: [{ blocks, checked?, meta? }], meta? }
 { type: "table", columns, rows: [{ cells: [{ blocks, meta? }], meta? }], widthsPt?, meta? }
 { type: "rule", meta? }
 { type: "code", text }                  // solo se conserva como bloque estático

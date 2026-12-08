@@ -26,5 +26,16 @@
     "type": "git",
     "url": "git+https://github.com/janitochvvll2311/molde.git",
     "directory": "packages/core"
-  }
+  },
+  "homepage": "https://github.com/janitochvvll2311/molde#readme",
+  "bugs": {
+    "url": "https://github.com/janitochvvll2311/molde/issues"
+  },
+  "keywords": [
+    "template-engine",
+    "templates",
+    "headless",
+    "ir",
+    "bun"
+  ]
 }

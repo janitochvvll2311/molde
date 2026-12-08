@@ -4,7 +4,13 @@ export function gwsCall(service, resource, method, params = null, body = null) {
   if (body) args.push("--json", JSON.stringify(body));
   args.push("--format", "json");
 
-  const proc = Bun.spawnSync(args, { stdout: "pipe", stderr: "pipe" });
+  const proc = (() => {
+    try {
+      return Bun.spawnSync(args, { stdout: "pipe", stderr: "pipe" });
+    } catch (error) {
+      throw new Error(`No pude ejecutar gws: ${error.message}`);
+    }
+  })();
   if (proc.exitCode !== 0) {
     const detail = proc.stderr.toString().trim() || `gws terminó con código ${proc.exitCode}`;
     throw new Error(detail);

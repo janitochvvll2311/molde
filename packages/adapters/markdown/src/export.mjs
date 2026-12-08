@@ -40,13 +40,15 @@ function inline(runs, opts = {}) {
 function renderList(block, depth) {
   const indent = "  ".repeat(depth);
   const lines = [];
+  const start = block.start ?? 1;
   (block.items ?? []).forEach((item, idx) => {
-    const marker = block.kind === "checkbox" ? `- [${item.checked ? "x" : " "}]` : block.kind === "ordered" ? `${idx + 1}.` : "-";
+    const marker = block.kind === "checkbox" ? `- [${item.checked ? "x" : " "}]` : block.kind === "ordered" ? `${start + idx}.` : "-";
     const pad = " ".repeat(marker.length + 1);
     let first = true;
     for (const b of item.blocks ?? []) {
       if (b.type === "list") {
         lines.push(renderList(b, depth + 1));
+        first = false;
         continue;
       }
       const text = b.type === "heading" ? `${"#".repeat(b.level)} ${inline(b.runs ?? [])}` : inline(b.runs ?? []);
@@ -63,7 +65,9 @@ function renderList(block, depth) {
 }
 
 function renderTable(block) {
-  const cols = block.columns ?? block.rows?.[0]?.cells?.length ?? 0;
+  const rowsData = block.rows ?? [];
+  if (!rowsData.length) return "";
+  const cols = block.columns ?? rowsData[0]?.cells?.length ?? 0;
   const align = block.meta?.md?.align ?? [];
   const sep = Array.from({ length: cols }, (_, i) => {
     const a = align[i];
@@ -73,7 +77,7 @@ function renderTable(block) {
     return "---";
   });
   const line = (cells) => `| ${cells.join(" | ")} |`;
-  const rows = (block.rows ?? []).map((r) => r.cells.map((c) => {
+  const rows = rowsData.map((r) => r.cells.map((c) => {
     const text = (c.blocks ?? []).map((b) => inline(b.runs ?? [], { inTable: true })).join(" ");
     return text.replace(/\n/g, "<br>");
   }));

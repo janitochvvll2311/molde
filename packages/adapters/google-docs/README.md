@@ -23,6 +23,9 @@ Ventajas del contrato: el adaptador se puede probar con una sesión falsa, sin r
 binario `gws`. Para la implementación real, usar
 `@molde/google-workspace`.
 
+Limitaciones: la importación de listas de Docs no conserva la anidación, y la exportación
+no reconstruye listas anidadas ni bloques `code`.
+
 Requiere `@molde/core` como peer dependency (contrato del IR).
 
 Licencia: MIT.

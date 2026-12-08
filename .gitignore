@@ -1,5 +1,6 @@
 node_modules/
 *.log
+*.tgz
 
 # Exportaciones grandes del documento usadas solo para diagnóstico
 examples/doc.html

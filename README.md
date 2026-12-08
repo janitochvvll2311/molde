@@ -104,7 +104,7 @@ bun run cli write --doc <docId> --tab <tabId> --blocks examples/blocks.json --ou
 ```
 
 Instalado como paquete, el comando es `molde` (equivale a los ejemplos anteriores).
-`molde version` muestra la versión.
+`molde version` muestra la versión y `molde help` la ayuda.
 
 ## Sintaxis
 
@@ -129,7 +129,7 @@ Instalado como paquete, el comando es `molde` (equivale a los ejemplos anteriore
 - Variables especiales: `{{this}}`, `{{@index}}`, `{{@number}}`.
 - Default faltante: warning + texto default.
 - `@@` escapa una arroba literal (`@@foreach` → `@foreach`, no itera).
-- Los valores de datos se interpretan como Markdown inline: `**negrita**`, `*itálica*`, `~~tachado~~`, `` `código` ``, `[texto](url)`.
+- Los valores de datos se interpretan como Markdown inline: `**negrita**`, `*itálica*`, `~~tachado~~`, `` `código` ``, `[texto](url)` y `<u>subrayado</u>`.
 - Normalización al renderizar: mayúscula inicial (si el párrafo empieza en minúscula) y sin puntos repetidos al final.
 - El formato efectivo (estilo con nombre + directo) se resuelve contra los estilos de la propia pestaña del template.
 
@@ -165,6 +165,8 @@ Todos los paquetes usan **MIT**. Cada paquete incluye su propio `LICENSE`.
 - Los tipos de lista no se pueden leer del API de Docs: se pasan por `meta.json` (`listKinds`).
 - El ancho de columnas sí se lee del documento; `meta.tableWidths` solo es un override.
 - `tableHeader` es de solo lectura en el API: no se puede replicar la repetición de encabezados.
+- Docs importa las listas consecutivas como una lista plana; la anidación no se conserva.
+- Docs export no reconstruye listas anidadas ni escribe bloques `code`.
 - No hay columnas dinámicas ni celdas combinadas.
 - No hay tablas anidadas dentro de celdas.
 - La herramienta de Docs escribe secuencialmente y consulta el documento después de crear

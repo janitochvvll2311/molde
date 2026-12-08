@@ -138,6 +138,10 @@ function blockRuns(block) {
 function listHasText(block) {
   for (const item of block.items ?? []) {
     for (const b of item.blocks ?? []) {
+      if (b.type === "list") {
+        if (listHasText(b)) return true;
+        continue;
+      }
       if ((b.runs ?? []).some((r) => (r.text ?? "").trim())) return true;
     }
   }
@@ -186,14 +190,24 @@ export async function writeBlocks(session, tabId, blocks) {
     let pos = start;
     const inserts = [];
     const paragraphs = [];
-    for (const item of block.items) {
-      for (const b of item.blocks) {
-        const runs = blockRuns(b);
-        const text = runs.map((r) => r.text).join("") + "\n";
-        inserts.push({ insertText: { location: { tabId, index: pos }, text } });
-        paragraphs.push({ block: b, runs, start: pos, end: pos + text.length });
-        pos += text.length;
+    const collect = (item) => {
+      for (const b of item.blocks ?? []) {
+        if (b.type === "list") {
+          for (const nested of b.items ?? []) collect(nested);
+          continue;
+        }
+        paragraphs.push(b);
       }
+    };
+    for (const item of block.items ?? []) collect(item);
+
+    const styled = [];
+    for (const b of paragraphs) {
+      const runs = blockRuns(b);
+      const text = runs.map((r) => r.text).join("") + "\n";
+      inserts.push({ insertText: { location: { tabId, index: pos }, text } });
+      styled.push({ block: b, runs, start: pos, end: pos + text.length });
+      pos += text.length;
     }
     await send(inserts, "list-items");
     const preset = block.kind === "checkbox" ? "BULLET_CHECKBOX" : block.kind === "ordered" ? "NUMBERED_DECIMAL_ALPHA_ROMAN" : "BULLET_DISC_CIRCLE_SQUARE";
@@ -201,11 +215,11 @@ export async function writeBlocks(session, tabId, blocks) {
     // Primero los estilos de párrafo del template (indentación, etc.) y al final
     // los de los runs, para que los bullets y los named styles no los reinicien.
     const styleReqs = [];
-    for (const p of paragraphs) {
+    for (const p of styled) {
       const { paragraphStyle: ps, fields } = paragraphStyle(p.block, paragraphExtra(p.block));
       if (fields) styleReqs.push({ updateParagraphStyle: { range: { tabId, startIndex: p.start, endIndex: p.end }, paragraphStyle: ps, fields } });
     }
-    for (const p of paragraphs) pushRuns(styleReqs, p.runs, p.start);
+    for (const p of styled) pushRuns(styleReqs, p.runs, p.start);
     await send(styleReqs, "list-styles");
     return pos + 1;
   };

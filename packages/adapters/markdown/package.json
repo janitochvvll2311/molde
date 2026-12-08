@@ -34,5 +34,15 @@
     "type": "git",
     "url": "git+https://github.com/janitochvvll2311/molde.git",
     "directory": "packages/adapters/markdown"
-  }
+  },
+  "homepage": "https://github.com/janitochvvll2311/molde#readme",
+  "bugs": {
+    "url": "https://github.com/janitochvvll2311/molde/issues"
+  },
+  "keywords": [
+    "template-engine",
+    "markdown",
+    "adapter",
+    "bun"
+  ]
 }

@@ -10,6 +10,7 @@ molde render --templates templates.json --id EPIC --data data.json [--out blocks
 molde render --templates templates.json --id EPIC --data data.json --format md [--out epic.md]
 molde write --doc <docId> --tab <tabId> --blocks blocks.json [--out payload.json]
 molde version
+molde help
 ```
 
 Carga los adaptadores de forma dinámica según el comando y el formato, así que el core y

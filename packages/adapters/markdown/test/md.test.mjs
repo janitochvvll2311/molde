@@ -33,7 +33,7 @@ test("importa checkbox, negritas y saltos suaves", () => {
   const set = parseTemplateSet(importMarkdown(fixture).blocks, []);
   const lists = set.EPIC.filter((n) => n.k === "listFor");
   expect(lists.map((l) => l.kind)).toEqual(["checkbox", "checkbox", "bullet"]);
-  const story = lists[1].items[0][0];
+  const story = lists[1].items[0].blocks[0];
   expect(story.k).toBe("inline");
   expect(story.type).toBe("paragraph");
   const firstText = story.segments.find((s) => s.k === "text");
@@ -93,4 +93,60 @@ test("un pipe escapado no parte la celda", () => {
   const { blocks } = importMarkdown("| a \\| b | c |\n| --- | --- |\n| 1 | 2 |");
   expect(blocks[0].columns).toBe(2);
   expect((blocks[0].rows[0].cells[0].blocks[0].runs ?? []).map((r) => r.text).join("")).toBe("a | b");
+});
+
+test("importa y exporta tablas de una columna", () => {
+  const { blocks } = importMarkdown("| a |\n| :--- |\n| b |");
+  expect(blocks[0].type).toBe("table");
+  expect(blocks[0].columns).toBe(1);
+  expect(blocks[0].meta.md.align).toEqual(["left"]);
+  expect(exportMarkdown(blocks).markdown).toContain("| a |");
+});
+
+test("un párrafo que empieza con pipe no se descarta", () => {
+  const { blocks } = importMarkdown("| esto no es tabla\nsiguiente linea");
+  expect(blocks.length).toBe(1);
+  expect(text(blocks[0])).toBe("| esto no es tabla siguiente linea");
+});
+
+test("conserva el estado checked de los checkboxes", () => {
+  const { blocks } = importMarkdown("- [x] hecho\n- [ ] pendiente");
+  const markdown = exportMarkdown(blocks).markdown;
+  expect(markdown).toContain("- [x] hecho");
+  expect(markdown).toContain("- [ ] pendiente");
+});
+
+test("conserva el inicio de las listas ordenadas", () => {
+  const { blocks } = importMarkdown("3. tres\n4. cuatro");
+  expect(blocks[0].start).toBe(3);
+  const markdown = exportMarkdown(blocks).markdown;
+  expect(markdown).toContain("3. tres");
+  expect(markdown).toContain("4. cuatro");
+});
+
+test("completa celdas faltantes de una fila de tabla", () => {
+  const { blocks } = importMarkdown("| a | b |\n| --- | --- |\n| 1 |");
+  expect(blocks[0].rows[1].cells.length).toBe(2);
+  expect(text(blocks[0].rows[1].cells[1].blocks[0])).toBe("");
+});
+
+test("round-trip de listas anidadas", () => {
+  const { blocks } = importMarkdown("- uno\n  - dos\n  - tres\n- cuatro");
+  const markdown = exportMarkdown(blocks).markdown;
+  expect(markdown).toContain("  - dos");
+  expect(markdown).toContain("  - tres");
+  expect(importMarkdown(markdown).diagnostics.length).toBe(0);
+});
+
+test("separa listas de distinto tipo", () => {
+  const { blocks } = importMarkdown("- [x] uno\n- [ ] dos\n\n3. tres\n4. cuatro");
+  expect(blocks.length).toBe(2);
+  expect(blocks[0].kind).toBe("checkbox");
+  expect(blocks[1].kind).toBe("ordered");
+  expect(blocks[1].start).toBe(3);
+});
+
+test("no exporta tablas vacías", () => {
+  const { markdown } = exportMarkdown([{ type: "table", columns: 2, rows: [] }]);
+  expect(markdown.trim()).toBe("");
 });

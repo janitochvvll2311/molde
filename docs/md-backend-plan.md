@@ -132,10 +132,11 @@ listas e ítems). Las diferencias permitidas son solo de estilo.
 
 ## 7. Fases
 
-1. **v1 (este entregable)**: headings, párrafos, saltos suaves, listas planas
-   (checkbox/bullet/ordered), tablas GFM, rule, inline completo, escapes, CLI y tests.
-2. **v2**: listas anidadas, blockquotes, imágenes, HTML embebido, tablas con celdas
-   multilínea, code fences con lenguaje.
+1. **v1 (este entregable)**: headings, párrafos, saltos suaves, listas
+   (checkbox/bullet/ordered, incluidas anidadas), tablas GFM, rule, inline completo, escapes,
+   CLI y tests.
+2. **v2**: blockquotes, imágenes, HTML embebido, tablas con celdas multilínea, code fences
+   con lenguaje.
 
 ## 8. Criterios de aceptación
 
