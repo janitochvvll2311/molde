@@ -1,0 +1,209 @@
+import { test, expect } from "bun:test";
+import { parseTemplateSet, renderTemplate } from "../src/index.mjs";
+
+const p = (text, marks = []) => ({ type: "paragraph", runs: [{ text, marks }] });
+const h = (level, text) => ({ type: "heading", level, runs: [{ text }] });
+const cell = (...blocks) => ({ blocks });
+const row = (...cells) => ({ cells });
+const table = (columns, rows) => ({ type: "table", columns, rows });
+
+const text = (block) => (block.runs ?? []).map((r) => r.text).join("");
+
+test("inline foreach", () => {
+  const set = parseTemplateSet([p("@template T"), p("Hola @foreach {{owners}}{{name}} ({{role}}) · @endforeach"), p("@endtemplate")]);
+  const { blocks, diagnostics } = renderTemplate("T", { owners: [{ name: "Ana", role: "PM" }, { name: "Luis", role: "Dev" }] }, set);
+  expect(text(blocks[0])).toBe("Hola Ana (PM) · Luis (Dev) · ");
+  expect(diagnostics.length).toBe(0);
+});
+
+test("inline foreach anidado", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@foreach {{groups}}{{name}}: @foreach {{items}}{{this}}, @endforeach@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { blocks } = renderTemplate("T", { groups: [{ name: "A", items: ["x", "y"] }, { name: "B", items: ["z"] }] }, set);
+  expect(text(blocks[0])).toBe("A: x, y, B: z, ");
+});
+
+test("block foreach", () => {
+  const set = parseTemplateSet([
+    p("@template L"),
+    p("@foreach {{items}}"),
+    h(2, "{{title}}"),
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { blocks } = renderTemplate("L", { items: [{ title: "Uno" }, { title: "Dos" }] }, set);
+  expect(blocks.length).toBe(2);
+  expect(blocks[0].type).toBe("heading");
+  expect(text(blocks[1])).toBe("Dos");
+});
+
+test("@use con contexto", () => {
+  const set = parseTemplateSet([
+    p("@template ITEM"),
+    h(2, "{{title}}"),
+    p("@endtemplate"),
+    p("@template LIST"),
+    p("@foreach {{items}}"),
+    p("@use ITEM {{this}}"),
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { blocks, diagnostics } = renderTemplate("LIST", { items: [{ title: "A" }, { title: "B" }] }, set);
+  expect(blocks.length).toBe(2);
+  expect(text(blocks[0])).toBe("A");
+  expect(diagnostics.length).toBe(0);
+});
+
+test("foreach sobre una lista", () => {
+  const list = { type: "list", kind: "checkbox", items: [{ blocks: [p("{{title}}")] }] };
+  const set = parseTemplateSet([
+    p("@template L"),
+    p("@foreach {{items}}"),
+    list,
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { blocks, diagnostics } = renderTemplate("L", { items: [{ title: "Uno" }, { title: "Dos" }] }, set);
+  expect(blocks.length).toBe(1);
+  expect(blocks[0].type).toBe("list");
+  expect(blocks[0].items.length).toBe(2);
+  expect(text(blocks[0].items[1].blocks[0])).toBe("Dos");
+  expect(diagnostics.length).toBe(0);
+});
+
+test("filas de tabla", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    table(2, [
+      row(cell(p("KPI")), cell(p("Desc"))),
+      row(cell(p("@foreach {{metrics}}")), cell(p("{{description}}"))),
+      row(cell(p("@endforeach")), cell(p(""))),
+    ]),
+    p("@endtemplate"),
+  ]);
+  const { blocks, diagnostics } = renderTemplate("T", { metrics: [{ description: "Uno" }, { description: "Dos" }] }, set);
+  expect(blocks[0].type).toBe("table");
+  expect(blocks[0].rows.length).toBe(3);
+  expect(text(blocks[0].rows[1].cells[1].blocks[0])).toBe("Uno");
+  expect(text(blocks[0].rows[2].cells[1].blocks[0])).toBe("Dos");
+  expect(diagnostics.length).toBe(0);
+});
+
+test("formato de fecha", () => {
+  const set = parseTemplateSet([p("@template D"), p("{{timestamp:format YYYY.MM.DD}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate("D", { timestamp: "2026-12-01" }, set);
+  expect(text(blocks[0])).toBe("2026.12.01");
+});
+
+test("formato de fecha con YY", () => {
+  const set = parseTemplateSet([p("@template D"), p("{{timestamp:format YY.MM.DD}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate("D", { timestamp: "2026-12-01" }, set);
+  expect(text(blocks[0])).toBe("26.12.01");
+});
+
+test("formato con espacio después de los dos puntos", () => {
+  const set = parseTemplateSet([p("@template D"), p("{{timestamp: format YY.MM.DD}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate("D", { timestamp: "2026-12-01" }, set);
+  expect(text(blocks[0])).toBe("26.12.01");
+});
+
+test("interpreta negritas e itálicas en los valores", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{texto}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", { texto: "Hola **mundo** y *fin*" }, set);
+  expect(blocks[0].runs.map((r) => [r.text, r.marks])).toEqual([
+    ["Hola ", []],
+    ["mundo", [{ type: "bold" }]],
+    [" y ", []],
+    ["fin", [{ type: "italic" }]],
+  ]);
+});
+
+test("interpreta MD en el default y conserva marcas del template", () => {
+  const block = { type: "paragraph", runs: [{ text: "{{texto:**falta**}}", marks: [{ type: "italic" }] }] };
+  const set = parseTemplateSet([p("@template T"), block, p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", {}, set);
+  expect(text(blocks[0])).toBe("Falta");
+  expect(blocks[0].runs[0].marks).toEqual([{ type: "italic" }, { type: "bold" }]);
+});
+
+test("mayúscula inicial y sin puntos repetidos", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{texto}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", { texto: "hola mundo.." }, set);
+  expect(text(blocks[0])).toBe("Hola mundo.");
+});
+
+test("@@ escapa una arroba literal", () => {
+  const set = parseTemplateSet([p("@template T"), p("Correo @@casa y directiva @@foreach literal"), p("@endtemplate")]);
+  const { blocks, diagnostics } = renderTemplate("T", {}, set);
+  expect(text(blocks[0])).toBe("Correo @casa y directiva @foreach literal");
+  expect(diagnostics.length).toBe(0);
+});
+
+test("@@ escapa directivas al inicio de un párrafo", () => {
+  const set = parseTemplateSet([p("@template T"), p("@@use OTRA {{x}}"), p("@endtemplate")]);
+  const { blocks, diagnostics } = renderTemplate("T", { x: "valor" }, set);
+  expect(text(blocks[0])).toBe("@use OTRA valor");
+  expect(diagnostics.length).toBe(0);
+});
+
+test("@@ escapa una arroba en el default", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{x:@@override}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", {}, set);
+  expect(text(blocks[0])).toBe("@override");
+});
+
+test("conserva meta de párrafo, runs y listas al renderizar", () => {
+  const blockMeta = { docs: { paragraphStyle: { spaceAbove: { magnitude: 20, unit: "PT" } } } };
+  const runMeta = { docs: { textStyle: { weightedFontFamily: { fontFamily: "Arial", weight: 400 } } } };
+  const listMeta = { docs: { paragraphStyle: { indentStart: { magnitude: 36, unit: "PT" } } } };
+  const list = { type: "list", kind: "checkbox", items: [{ blocks: [{ type: "paragraph", runs: [{ text: "{{title}}", meta: runMeta }], meta: blockMeta }] }] };
+  const set = parseTemplateSet([
+    p("@template T"),
+    { type: "heading", level: 1, runs: [{ text: "{{title}}", meta: runMeta }], meta: blockMeta },
+    list,
+    p("@endtemplate"),
+  ]);
+  const { blocks } = renderTemplate("T", { title: "Hola" }, set);
+  expect(blocks[0].meta).toEqual(blockMeta);
+  expect(blocks[0].runs[0].meta).toEqual(runMeta);
+  expect(blocks[1].items[0].blocks[0].meta).toEqual(blockMeta);
+  expect(blocks[1].items[0].blocks[0].runs[0].meta).toEqual(runMeta);
+});
+
+test("meta viaja a través de @foreach y tablas", () => {
+  const cellMeta = { docs: { tableCellStyle: { contentAlignment: "TOP" } } };
+  const rowMeta = { docs: { tableRowStyle: { tableHeader: true } } };
+  const c = (block) => ({ blocks: [block], meta: cellMeta });
+  const r = (...cells) => ({ cells, meta: rowMeta });
+  const set = parseTemplateSet([
+    p("@template T"),
+    table(2, [
+      r(c(p("@foreach {{items}}")), c(p("{{title}}"))),
+      r(c(p("@endforeach")), c(p(""))),
+    ]),
+    p("@endtemplate"),
+  ]);
+  const { blocks } = renderTemplate("T", { items: [{ title: "A" }, { title: "B" }] }, set);
+  expect(blocks[0].rows.length).toBe(2);
+  expect(blocks[0].rows[0].meta).toEqual(rowMeta);
+  expect(blocks[0].rows[0].cells[1].meta).toEqual(cellMeta);
+  expect(blocks[0].rows[1].cells[1].meta).toEqual(cellMeta);
+});
+
+test("default y warning", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{goal:Main objective}}"), p("@endtemplate")]);
+  const { blocks, diagnostics } = renderTemplate("T", {}, set);
+  expect(text(blocks[0])).toBe("Main objective");
+  expect(diagnostics[0].code).toBe("MISSING_PATH");
+  expect(diagnostics[0].defaultUsed).toBe("Main objective");
+});
+
+test("conserva marcas al sustituir", () => {
+  const block = { type: "paragraph", runs: [{ text: "Hola ", marks: [] }, { text: "{{name}}", marks: [{ type: "bold" }] }] };
+  const set = parseTemplateSet([p("@template T"), block, p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", { name: "Ana" }, set);
+  expect(blocks[0].runs[1]).toEqual({ text: "Ana", marks: [{ type: "bold" }] });
+});

@@ -1,0 +1,30 @@
+{
+  "name": "@molde/core",
+  "version": "0.1.0",
+  "description": "Motor headless de plantillas: parser, renderer e IR agnóstico del proveedor",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "scripts": {
+    "test": "bun test"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "Juan Chávez",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janitochvvll2311/molde.git",
+    "directory": "packages/core"
+  }
+}

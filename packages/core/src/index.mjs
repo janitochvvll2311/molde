@@ -1,0 +1,512 @@
+// Motor de plantillas headless. Sin dependencias y agnóstico del proveedor.
+
+// ---------------------------------------------------------------- utilidades
+
+export const diag = (code, message, extra = {}) => ({ code, message, ...extra });
+
+// `@@` escapa una arroba literal para que no se interprete como directiva.
+const unescapeAt = (text) => text.replace(/@@/g, "@");
+
+function blockText(block) {
+  if (!block) return "";
+  if (block.type === "heading" || block.type === "paragraph") {
+    return (block.runs ?? []).map((r) => r.text ?? "").join("");
+  }
+  if (block.type === "code") return block.text ?? "";
+  return "";
+}
+
+function parseVar(raw) {
+  const i = raw.indexOf(":");
+  if (i < 0) return { path: raw.trim() };
+  const path = raw.slice(0, i).trim();
+  const rest = raw.slice(i + 1).trim();
+  const fmt = rest.match(/^format\s+(.+)$/i);
+  if (fmt) return { path, format: fmt[1].trim() };
+  return { path, def: rest.replace(/\\:/g, ":").trim() };
+}
+
+function mergeMarks(base = [], extra = []) {
+  const out = [...base];
+  for (const m of extra) if (!out.some((x) => x.type === m.type)) out.push(m);
+  return out;
+}
+
+// Interpreta **negritas**, *itálicas* y ***ambas*** en los valores de datos.
+function mdRuns(text, baseMarks = [], meta) {
+  if (!text) return [];
+  const out = [];
+  const push = (t, extra = []) => {
+    if (!t) return;
+    const run = { text: t, marks: mergeMarks(baseMarks, extra) };
+    if (meta) run.meta = meta;
+    out.push(run);
+  };
+  const re = /\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*\n]+)\*|_([^_\n]+)_/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(text))) {
+    push(text.slice(last, m.index));
+    if (m[1] !== undefined) push(m[1], [{ type: "bold" }, { type: "italic" }]);
+    else if (m[2] !== undefined) push(m[2], [{ type: "bold" }]);
+    else push(m[3] ?? m[4], [{ type: "italic" }]);
+    last = re.lastIndex;
+  }
+  push(text.slice(last));
+  return out;
+}
+
+function sliceRuns(runs, a, b) {
+  let pos = 0;
+  const out = [];
+  for (const r of runs ?? []) {
+    const text = r.text ?? "";
+    const start = pos;
+    const end = pos + text.length;
+    pos = end;
+    const from = Math.max(a, start);
+    const to = Math.min(b, end);
+    if (to > from) out.push({ ...r, text: text.slice(from - start, to - start), marks: r.marks ?? [] });
+  }
+  return out;
+}
+
+function marksAt(runs, idx) {
+  return runAt(runs, idx)?.marks ?? [];
+}
+
+function runAt(runs, idx) {
+  let pos = 0;
+  for (const r of runs ?? []) {
+    const len = (r.text ?? "").length;
+    if (idx >= pos && idx < pos + len) return r;
+    pos += len;
+  }
+  return null;
+}
+
+function mergeRuns(runs) {
+  const out = [];
+  for (const r of runs) {
+    if (!r.text) continue;
+    const last = out[out.length - 1];
+    const sameMarks = last && JSON.stringify(last.marks ?? []) === JSON.stringify(r.marks ?? []);
+    const sameMeta = last && JSON.stringify(last.meta ?? null) === JSON.stringify(r.meta ?? null);
+    if (last && sameMarks && sameMeta) last.text += r.text;
+    else out.push({ ...r, text: r.text, marks: r.marks ?? [] });
+  }
+  return out;
+}
+
+function formatDate(value, pattern) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const p2 = (n) => String(n).padStart(2, "0");
+  return pattern
+    .replace(/YYYY/g, d.getUTCFullYear())
+    .replace(/YY/g, String(d.getUTCFullYear()).slice(-2))
+    .replace(/MM/g, p2(d.getUTCMonth() + 1))
+    .replace(/DD/g, p2(d.getUTCDate()))
+    .replace(/HH/g, p2(d.getUTCHours()))
+    .replace(/mm/g, p2(d.getUTCMinutes()));
+}
+
+// ---------------------------------------------------------------- parser
+
+export function parseTemplateSet(blocks, diagnostics = []) {
+  const templates = {};
+  let i = 0;
+  while (i < blocks.length) {
+    const text = blockText(blocks[i]).trim();
+    let id = null;
+    let m;
+    if ((m = text.match(/^@template\s+(\S+)$/))) id = m[1];
+    else if ((m = text.match(/^@start\s+(\S+)$/))) id = m[1];
+    if (!id) { i++; continue; }
+
+    const body = [];
+    i++;
+    while (i < blocks.length) {
+      const t = blockText(blocks[i]).trim();
+      if (/^@endtemplate\s*$/.test(t)) break;
+      if (new RegExp(`^@end\\s+${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`).test(t)) break;
+      body.push(blocks[i]);
+      i++;
+    }
+    if (i >= blocks.length) diagnostics.push(diag("UNCLOSED_TEMPLATE", `La plantilla ${id} no tiene cierre`, { templateId: id }));
+    i++;
+    templates[id] = parseNodes(body, id, diagnostics);
+  }
+  return templates;
+}
+
+function parseNodes(blocks, templateId, diagnostics) {
+  const out = [];
+  let i = 0;
+  while (i < blocks.length) {
+    const block = blocks[i];
+    const text = blockText(block).trim();
+
+    if (/^@foreach\b/.test(text)) {
+      const m = text.match(/^@foreach\s+\{\{(.+?)\}\}$/);
+      if (m) {
+        let depth = 1;
+        let j = i + 1;
+        while (j < blocks.length) {
+          const t = blockText(blocks[j]).trim();
+          if (/^@foreach\b/.test(t)) depth++;
+          if (/^@endforeach\s*$/.test(t)) { depth--; if (depth === 0) break; }
+          j++;
+        }
+        if (j >= blocks.length) {
+          diagnostics.push(diag("UNCLOSED_FOREACH", "Falta @endforeach", { templateId }));
+          out.push({ k: "foreach", path: m[1].trim(), body: parseNodes(blocks.slice(i + 1), templateId, diagnostics) });
+          break;
+        }
+        const bodyNodes = parseNodes(blocks.slice(i + 1, j), templateId, diagnostics);
+        if (bodyNodes.length === 1 && bodyNodes[0].k === "list") {
+          out.push({ k: "listFor", path: m[1].trim(), kind: bodyNodes[0].kind, meta: bodyNodes[0].meta, items: bodyNodes[0].items });
+        } else {
+          out.push({ k: "foreach", path: m[1].trim(), body: bodyNodes });
+        }
+        i = j + 1;
+        continue;
+      }
+    }
+
+    if (/^@use\b/.test(text)) {
+      const m = text.match(/^@use\s+(\S+)\s+\{\{(.+?)\}\}$/);
+      if (m) { out.push({ k: "use", id: m[1], path: m[2].trim() }); i++; continue; }
+      diagnostics.push(diag("INVALID_USE", `@use inválido: ${text}`, { templateId }));
+      i++;
+      continue;
+    }
+
+    if (block.type === "table") { out.push(parseTable(block, templateId, diagnostics)); i++; continue; }
+    if (block.type === "heading" || block.type === "paragraph") { out.push(parseInlineBlock(block, diagnostics)); i++; continue; }
+    if (block.type === "list") {
+      out.push({ k: "list", kind: block.kind, meta: block.meta, items: (block.items ?? []).map((it) => parseNodes(it.blocks ?? [], templateId, diagnostics)) });
+      i++;
+      continue;
+    }
+    out.push({ k: "static", block });
+    i++;
+  }
+  return out;
+}
+
+function parseInlineBlock(block, diagnostics) {
+  const runs = block.runs ?? [];
+  const text = runs.map((r) => r.text ?? "").join("");
+  const res = parseInline(text, runs, 0, text.length, false, diagnostics);
+  return {
+    k: "inline",
+    type: block.type,
+    level: block.level,
+    style: { align: block.align, borderBottom: block.borderBottom },
+    meta: block.meta,
+    segments: res.segments,
+  };
+}
+
+function parseInline(text, runs, start, end, stopAtEnd, diagnostics) {
+  const segments = [];
+  let i = start;
+  let lit = start;
+  const flush = (to) => {
+    if (to > lit) segments.push({ k: "text", runs: sliceRuns(runs, lit, to) });
+  };
+
+  while (i < end) {
+    if (stopAtEnd && text.startsWith("@endforeach", i)) {
+      flush(i);
+      return { segments, next: i + "@endforeach".length };
+    }
+    if (text.startsWith("@@", i)) { i += 2; continue; }
+    if (text.startsWith("{{", i)) {
+      flush(i);
+      const close = text.indexOf("}}", i + 2);
+      if (close < 0) { diagnostics.push(diag("UNCLOSED_VARIABLE", "Falta }} en una variable")); break; }
+      const v = parseVar(text.slice(i + 2, close));
+      const at = runAt(runs, i);
+      segments.push({ k: "var", ...v, marks: at?.marks ?? [], ...(at?.meta ? { meta: at.meta } : {}) });
+      i = close + 2;
+      lit = i;
+      continue;
+    }
+    if (text.startsWith("@foreach", i)) {
+      const m = /^@foreach\s+\{\{(.+?)\}\}/.exec(text.slice(i, end));
+      if (m) {
+        flush(i);
+        const bodyStart = i + m[0].length;
+        const res = parseInline(text, runs, bodyStart, end, true, diagnostics);
+        segments.push({ k: "inlineFor", path: m[1].trim(), body: res.segments });
+        i = res.next;
+        lit = i;
+        continue;
+      }
+    }
+    i++;
+  }
+  flush(end);
+  return { segments, next: end };
+}
+
+function directiveInRow(row, re) {
+  for (let c = 0; c < (row.cells ?? []).length; c++) {
+    const cell = row.cells[c];
+    const blocks = cell.blocks ?? [];
+    if (blocks.length !== 1) continue;
+    const t = blockText(blocks[0]).trim();
+    const m = t.match(re);
+    if (m) return { cell: c, match: m };
+  }
+  return null;
+}
+
+function parseTable(block, templateId, diagnostics) {
+  const raw = block.rows ?? [];
+  const parseRow = (r) => ({
+    cells: (r.cells ?? []).map((c) => ({ blocks: parseNodes(c.blocks ?? [], templateId, diagnostics), ...(c.meta ? { meta: c.meta } : {}) })),
+    ...(r.meta ? { meta: r.meta } : {}),
+  });
+
+  const out = [];
+  let i = 0;
+  while (i < raw.length) {
+    const start = directiveInRow(raw[i], /^@foreach\s+\{\{(.+?)\}\}$/);
+    if (start) {
+      let j = i + 1;
+      while (j < raw.length && !directiveInRow(raw[j], /^@endforeach\s*$/)) j++;
+      if (j < raw.length) {
+        const templateRow = {
+          ...(raw[i].meta ? { meta: raw[i].meta } : {}),
+          cells: raw[i].cells.map((c, idx) => (idx === start.cell ? { blocks: (c.blocks ?? []).slice(1), ...(c.meta ? { meta: c.meta } : {}) } : c)),
+        };
+        out.push({
+          k: "rowGroup",
+          path: start.match[1].trim(),
+          rows: [parseRow(templateRow), ...raw.slice(i + 1, j).map(parseRow)],
+        });
+        i = j + 1;
+        continue;
+      }
+      diagnostics.push(diag("ROW_LOOP_UNCLOSED", "Falta la fila con @endforeach", { templateId }));
+    }
+    out.push({ k: "row", row: parseRow(raw[i]) });
+    i++;
+  }
+  const table = { k: "table", columns: block.columns, rows: out };
+  if (block.widthsPt) table.widthsPt = block.widthsPt;
+  if (block.meta) table.meta = block.meta;
+  return table;
+}
+
+// ---------------------------------------------------------------- render
+
+function getPath(data, path) {
+  if (data == null) return undefined;
+  let cur = data;
+  for (const part of path.split(".")) {
+    if (cur == null) return undefined;
+    if (Array.isArray(cur) && /^\d+$/.test(part)) cur = cur[Number(part)];
+    else cur = cur[part];
+  }
+  return cur;
+}
+
+function resolve(scope, path) {
+  if (path === "this") return scope.data;
+  if (path === "@index") return scope.index;
+  if (path === "@number") return scope.number;
+  let s = scope;
+  while (s) {
+    const v = getPath(s.data, path);
+    if (v !== undefined) return v;
+    s = s.parent;
+  }
+  return undefined;
+}
+
+// ---------------------------------------------------------------- normalización
+
+// Mayúscula inicial y sin puntos repetidos al final del párrafo.
+function normalizeBlocks(blocks) {
+  for (const b of blocks) {
+    if (b.type === "heading" || b.type === "paragraph") normalizeRuns(b.runs);
+    else if (b.type === "list") for (const it of b.items ?? []) normalizeBlocks(it.blocks ?? []);
+    else if (b.type === "table") for (const row of b.rows ?? []) for (const cell of row.cells ?? []) normalizeBlocks(cell.blocks ?? []);
+  }
+}
+
+function normalizeRuns(runs = []) {
+  capitalizeFirstLetter(runs);
+  tidyTrailingPeriods(runs);
+}
+
+function capitalizeFirstLetter(runs) {
+  const first = runs.find((r) => (r.text ?? "").length);
+  if (!first) return;
+  const up = first.text[0].toLocaleUpperCase("es");
+  if (up !== first.text[0]) first.text = up + first.text.slice(1);
+}
+
+function tidyTrailingPeriods(runs) {
+  const last = [...runs].reverse().find((r) => (r.text ?? "").trim());
+  if (!last) return;
+  last.text = last.text.replace(/\s+\.$/, ".").replace(/\.{2,}$/, (m) => (m.length === 3 ? m : "."));
+}
+
+export function renderTemplate(templateId, data, templates, options = {}) {
+  const diagnostics = [];
+  const ctx = { templates, diagnostics, stack: [templateId], maxDepth: options.maxDepth ?? 20 };
+  if (!templates[templateId]) {
+    diagnostics.push(diag("TEMPLATE_NOT_FOUND", `No existe la plantilla ${templateId}`, { templateId }));
+    return { blocks: [], diagnostics };
+  }
+  const blocks = renderNodes(templates[templateId], { data, parent: null, index: null, number: null }, templateId, ctx);
+  normalizeBlocks(blocks);
+  while (blocks.length) {
+    const last = blocks[blocks.length - 1];
+    const empty = last.type === "paragraph" && !last.borderBottom && (last.runs ?? []).every((r) => !r.text.trim());
+    if (!empty) break;
+    blocks.pop();
+  }
+  return { blocks: mergeBlocks(blocks), diagnostics };
+}
+
+function renderNodes(nodes, scope, templateId, ctx) {
+  const out = [];
+  for (const node of nodes) {
+    if (node.k === "static") { out.push(node.block); continue; }
+    if (node.k === "inline") {
+      const runs = renderSegments(node.segments, scope, templateId, ctx);
+      const block = { type: node.type, runs };
+      if (node.type === "heading") block.level = node.level;
+      if (node.style?.align) block.align = node.style.align;
+      if (node.style?.borderBottom) block.borderBottom = true;
+      if (node.meta) block.meta = node.meta;
+      out.push(block);
+      continue;
+    }
+    if (node.k === "foreach") {
+      const list = resolve(scope, node.path);
+      if (!Array.isArray(list)) {
+        ctx.diagnostics.push(diag("FOREACH_NOT_ARRAY", `La ruta ${node.path} no es un arreglo`, { templateId, path: node.path }));
+        continue;
+      }
+      list.forEach((item, i) => {
+        out.push(...renderNodes(node.body, { data: item, parent: scope, index: i, number: i + 1 }, templateId, ctx));
+      });
+      continue;
+    }
+    if (node.k === "use") {
+      const value = resolve(scope, node.path);
+      if (!ctx.templates[node.id]) {
+        ctx.diagnostics.push(diag("TEMPLATE_NOT_FOUND", `No existe la plantilla ${node.id}`, { templateId: node.id }));
+        continue;
+      }
+      if (ctx.stack.includes(node.id) || ctx.stack.length >= ctx.maxDepth) {
+        ctx.diagnostics.push(diag("RECURSION_LIMIT", `Recursión en ${node.id}`, { templateId: node.id }));
+        continue;
+      }
+      ctx.stack.push(node.id);
+      out.push(...renderNodes(ctx.templates[node.id], { data: value, parent: null, index: null, number: null }, node.id, ctx));
+      ctx.stack.pop();
+      continue;
+    }
+    if (node.k === "listFor") {
+      const list = resolve(scope, node.path);
+      if (!Array.isArray(list)) {
+        ctx.diagnostics.push(diag("FOREACH_NOT_ARRAY", `La ruta ${node.path} no es un arreglo`, { templateId, path: node.path }));
+        continue;
+      }
+      const items = [];
+      list.forEach((item, i) => {
+        const child = { data: item, parent: scope, index: i, number: i + 1 };
+        for (const it of node.items) items.push({ blocks: renderNodes(it, child, templateId, ctx) });
+      });
+      out.push({ type: "list", kind: node.kind, ...(node.meta ? { meta: node.meta } : {}), items });
+      continue;
+    }
+    if (node.k === "list") {
+      out.push({
+        type: "list",
+        kind: node.kind,
+        ...(node.meta ? { meta: node.meta } : {}),
+        items: node.items.map((blocks) => ({ blocks: renderNodes(blocks, scope, templateId, ctx) })),
+      });
+      continue;
+    }
+    if (node.k === "table") {
+      const rows = [];
+      for (const r of node.rows) {
+        if (r.k === "row") {
+          rows.push({ cells: r.row.cells.map((c) => ({ blocks: renderNodes(c.blocks, scope, templateId, ctx), ...(c.meta ? { meta: c.meta } : {}) })), ...(r.row.meta ? { meta: r.row.meta } : {}) });
+        } else {
+          const list = resolve(scope, r.path);
+          if (!Array.isArray(list)) {
+            ctx.diagnostics.push(diag("FOREACH_NOT_ARRAY", `La ruta ${r.path} no es un arreglo`, { templateId, path: r.path }));
+            continue;
+          }
+          list.forEach((item, i) => {
+            const child = { data: item, parent: scope, index: i, number: i + 1 };
+            for (const row of r.rows) {
+              rows.push({ cells: row.cells.map((c) => ({ blocks: renderNodes(c.blocks, child, templateId, ctx), ...(c.meta ? { meta: c.meta } : {}) })), ...(row.meta ? { meta: row.meta } : {}) });
+            }
+          });
+        }
+      }
+      const table = { type: "table", columns: node.columns, rows };
+      if (node.widthsPt) table.widthsPt = node.widthsPt;
+      if (node.meta) table.meta = node.meta;
+      out.push(table);
+      continue;
+    }
+  }
+  return out;
+}
+
+function renderSegments(segments, scope, templateId, ctx) {
+  const runs = [];
+  for (const seg of segments) {
+    if (seg.k === "text") { runs.push(...seg.runs.map((r) => ({ ...r, text: unescapeAt(r.text ?? "") }))); continue; }
+    if (seg.k === "var") {
+      const value = resolve(scope, seg.path);
+      let text;
+      if (value === undefined || value === null || value === "") {
+        if (seg.format) {
+          ctx.diagnostics.push(diag("MISSING_PATH", `Falta ${seg.path}`, { templateId, path: seg.path }));
+          text = "";
+        } else if (seg.def !== undefined) {
+          ctx.diagnostics.push(diag("MISSING_PATH", `Falta ${seg.path}; se usó el default`, { templateId, path: seg.path, defaultUsed: seg.def }));
+          text = unescapeAt(seg.def);
+        } else {
+          ctx.diagnostics.push(diag("MISSING_PATH", `Falta ${seg.path}`, { templateId, path: seg.path }));
+          text = "";
+        }
+      } else if (seg.format) {
+        text = formatDate(value, seg.format);
+      } else {
+        text = String(value);
+      }
+      runs.push(...mdRuns(text, seg.marks ?? [], seg.meta));
+      continue;
+    }
+    if (seg.k === "inlineFor") {
+      const list = resolve(scope, seg.path);
+      if (!Array.isArray(list)) {
+        ctx.diagnostics.push(diag("FOREACH_NOT_ARRAY", `La ruta ${seg.path} no es un arreglo`, { templateId, path: seg.path }));
+        continue;
+      }
+      list.forEach((item, i) => {
+        runs.push(...renderSegments(seg.body, { data: item, parent: scope, index: i, number: i + 1 }, templateId, ctx));
+      });
+    }
+  }
+  return mergeRuns(runs);
+}
+
+function mergeBlocks(blocks) {
+  return blocks;
+}

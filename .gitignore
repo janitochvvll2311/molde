@@ -1,0 +1,14 @@
+node_modules/
+*.log
+
+# Exportaciones grandes del documento usadas solo para diagnóstico
+examples/doc.html
+examples/doc2.html
+examples/doc.json
+
+# Artefactos generados por los ejemplos del CLI
+examples/templates.json
+examples/templates.md.json
+examples/blocks.json
+examples/epic.md
+examples/payload.json

@@ -1,0 +1,27 @@
+{
+  "name": "molde",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "packages/core",
+    "packages/adapters/*",
+    "packages/tools/*"
+  ],
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "scripts": {
+    "test": "bun test",
+    "cli": "bun packages/tools/cli/src/cli.mjs",
+    "e2e": "bun scripts/e2e.mjs",
+    "publish:dry": "bun publish --recursive --access public --dry-run",
+    "publish": "bun publish --recursive --access public"
+  },
+  "author": "Juan Chávez",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janitochvvll2311/molde.git"
+  }
+}

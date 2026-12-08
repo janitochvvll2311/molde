@@ -1,0 +1,168 @@
+{
+  "proposal": [
+    {
+      "timestamp": "2026-12-01",
+      "number": "E1",
+      "title": "Beta del portal de clientes",
+      "goal": "validar el acceso de clientes al portal con un grupo reducido antes del lanzamiento general.",
+      "audience": "equipo de producto y clientes beta.",
+      "proposition": "obtener feedback temprano y reducir los riesgos del lanzamiento general.",
+      "metrics": [
+        {
+          "description": "100% de los clientes beta pueden iniciar sesión."
+        },
+        {
+          "description": "Cero bloqueos en el flujo principal de consulta."
+        },
+        {
+          "description": "Feedback de la beta recopilado en una sola sesión."
+        }
+      ],
+      "stories": [
+        {
+          "timestamp": "2026-12-01",
+          "number": "S1",
+          "title": "Registro en la beta",
+          "description": "**Como** cliente invitado **quiero** activar mi cuenta desde un enlace **para** entrar al portal sin soporte manual.",
+          "as": "cliente invitado",
+          "want": "activar mi cuenta desde un enlace",
+          "for": "entrar al portal sin soporte manual",
+          "requirements": [
+            {
+              "number": 1,
+              "description": "**Dado** un enlace válido, **cuando** el cliente lo abre, **entonces** ve el formulario de activación."
+            },
+            {
+              "number": 2,
+              "description": "**Dado** un enlace expirado, **cuando** el cliente lo abre, **entonces** ve un mensaje con instrucciones."
+            },
+            {
+              "number": 3,
+              "description": "**Dado** un alta exitosa, **cuando** inicia sesión, **entonces** llega al panel principal."
+            }
+          ],
+          "notes": [
+            {
+              "content": "el enlace de invitación caduca a los 7 días."
+            }
+          ]
+        },
+        {
+          "timestamp": "2026-12-01",
+          "number": "S2",
+          "title": "Panel de bienvenida",
+          "description": "**Como** cliente beta **quiero** ver un panel con mis datos y tareas pendientes **para** saber por dónde empezar.",
+          "as": "cliente beta",
+          "want": "ver un panel con mis datos y tareas pendientes",
+          "for": "saber por dónde empezar",
+          "requirements": [
+            {
+              "number": 1,
+              "description": "**Dado** un cliente con sesión iniciada, **cuando** abre el portal, **entonces** ve su nombre y estado de cuenta."
+            },
+            {
+              "number": 2,
+              "description": "**Dado** un cliente sin tareas, **cuando** abre el panel, **entonces** ve un estado vacío claro."
+            },
+            {
+              "number": 3,
+              "description": "**Dado** una tarea pendiente, **cuando** la marca, **entonces** el panel actualiza el progreso."
+            }
+          ],
+          "notes": [
+            {
+              "content": "el diseño usa el sistema de componentes compartido."
+            }
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "content": "no incluye integración con datos reales; usa datos de ejemplo."
+        }
+      ]
+    },
+    {
+      "timestamp": "2026-12-01",
+      "number": "E2",
+      "title": "Feedback integrado",
+      "goal": "centralizar el feedback de los clientes beta dentro del portal.",
+      "audience": "equipo de producto y clientes beta.",
+      "proposition": "acelerar la priorización y evitar perder comentarios en correos.",
+      "metrics": [
+        {
+          "description": "80% de los clientes beta envían al menos un comentario."
+        },
+        {
+          "description": "Tiempo de respuesta menor a 48 horas."
+        },
+        {
+          "description": "Cero comentarios duplicados entre canales."
+        }
+      ],
+      "stories": [
+        {
+          "timestamp": "2026-12-01",
+          "number": "S1",
+          "title": "Formulario de feedback",
+          "description": "**Como** cliente beta **quiero** enviar comentarios desde el portal **para** reportar problemas sin salir de la aplicación.",
+          "as": "cliente beta",
+          "want": "enviar comentarios desde el portal",
+          "for": "reportar problemas sin salir de la aplicación",
+          "requirements": [
+            {
+              "number": 1,
+              "description": "**Dado** un cliente con sesión iniciada, **cuando** envía un comentario, **entonces** recibe confirmación."
+            },
+            {
+              "number": 2,
+              "description": "**Dado** un comentario vacío, **cuando** intenta enviarlo, **entonces** ve una validación."
+            },
+            {
+              "number": 3,
+              "description": "**Dado** un envío exitoso, **cuando** vuelve al panel, **entonces** el comentario aparece en su historial."
+            }
+          ],
+          "notes": [
+            {
+              "content": "los comentarios se guardan con fecha y contexto de la pantalla."
+            }
+          ]
+        },
+        {
+          "timestamp": "2026-12-01",
+          "number": "S2",
+          "title": "Bandeja de comentarios",
+          "description": "**Como** miembro del equipo **quiero** revisar y clasificar los comentarios **para** priorizar el trabajo de la siguiente iteración.",
+          "as": "miembro del equipo",
+          "want": "revisar y clasificar los comentarios",
+          "for": "priorizar el trabajo de la siguiente iteración",
+          "requirements": [
+            {
+              "number": 1,
+              "description": "**Dado** un comentario nuevo, **cuando** abro la bandeja, **entonces** aparece en orden cronológico."
+            },
+            {
+              "number": 2,
+              "description": "**Dado** un comentario revisado, **cuando** lo clasifico, **entonces** cambia su estado."
+            },
+            {
+              "number": 3,
+              "description": "**Dado** un filtro activo, **cuando** recargo la bandeja, **entonces** se mantiene la selección."
+            }
+          ],
+          "notes": [
+            {
+              "content": "la clasificación inicial es manual; la automática queda para una fase posterior."
+            }
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "content": "no incluye notificaciones por correo en esta fase."
+        }
+      ]
+    }
+  ]
+}

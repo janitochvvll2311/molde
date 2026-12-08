@@ -1,0 +1,37 @@
+{
+  "name": "@molde/cli",
+  "version": "0.1.0",
+  "description": "CLI de Molde: import, list, render y write",
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "molde": "./src/cli.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@molde/adapter-google-docs": "^0.1.0",
+    "@molde/adapter-markdown": "^0.1.0",
+    "@molde/core": "^0.1.0",
+    "@molde/google-workspace": "^0.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "Juan Chávez",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janitochvvll2311/molde.git",
+    "directory": "packages/tools/cli"
+  }
+}

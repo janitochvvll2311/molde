@@ -1,0 +1,39 @@
+{
+  "name": "@molde/adapter-google-docs",
+  "version": "0.1.0",
+  "description": "Adaptador de entrada/salida Google Docs (sin transporte) para @molde/core",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./import": "./src/import.mjs",
+    "./export": "./src/export.mjs",
+    "./find-tab": "./src/find-tab.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "scripts": {
+    "test": "bun test"
+  },
+  "peerDependencies": {
+    "@molde/core": "^0.1.0"
+  },
+  "devDependencies": {
+    "@molde/core": "^0.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "Juan Chávez",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janitochvvll2311/molde.git",
+    "directory": "packages/adapters/google-docs"
+  }
+}

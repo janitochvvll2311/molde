@@ -1,0 +1,36 @@
+{
+  "timestamp": "2026-12-01",
+  "number": "E1",
+  "title": "Beta del portal de clientes",
+  "goal": "validar el acceso de clientes al portal con un grupo reducido antes del lanzamiento general.",
+  "audience": "equipo de producto y clientes beta.",
+  "proposition": "obtener feedback temprano y reducir los riesgos del lanzamiento general.",
+  "metrics": [
+    {
+      "description": "100% de los clientes beta pueden iniciar sesión."
+    },
+    {
+      "description": "Cero bloqueos en el flujo principal de consulta."
+    },
+    {
+      "description": "Feedback de la beta recopilado en una sola sesión."
+    }
+  ],
+  "stories": [
+    {
+      "number": "S1",
+      "title": "Registro en la beta",
+      "description": "**Como** cliente invitado **quiero** activar mi cuenta desde un enlace **para** entrar al portal sin soporte manual."
+    },
+    {
+      "number": "S2",
+      "title": "Panel de bienvenida",
+      "description": "**Como** cliente beta **quiero** ver un panel con mis datos y tareas pendientes **para** saber por dónde empezar."
+    }
+  ],
+  "notes": [
+    {
+      "content": "no incluye integración con datos reales; usa datos de ejemplo."
+    }
+  ]
+}

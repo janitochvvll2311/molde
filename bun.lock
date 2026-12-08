@@ -1,0 +1,64 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "molde",
+    },
+    "packages/adapters/google-docs": {
+      "name": "@molde/adapter-google-docs",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@molde/core": "^0.1.0",
+      },
+      "peerDependencies": {
+        "@molde/core": "^0.1.0",
+      },
+    },
+    "packages/adapters/markdown": {
+      "name": "@molde/adapter-markdown",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@molde/core": "^0.1.0",
+      },
+      "peerDependencies": {
+        "@molde/core": "^0.1.0",
+      },
+    },
+    "packages/core": {
+      "name": "@molde/core",
+      "version": "0.1.0",
+    },
+    "packages/tools/cli": {
+      "name": "@molde/cli",
+      "version": "0.1.0",
+      "bin": {
+        "molde": "./src/cli.mjs",
+      },
+      "dependencies": {
+        "@molde/adapter-google-docs": "^0.1.0",
+        "@molde/adapter-markdown": "^0.1.0",
+        "@molde/core": "^0.1.0",
+        "@molde/google-workspace": "^0.1.0",
+      },
+    },
+    "packages/tools/google-workspace": {
+      "name": "@molde/google-workspace",
+      "version": "0.1.0",
+      "dependencies": {
+        "@molde/adapter-google-docs": "^0.1.0",
+      },
+    },
+  },
+  "packages": {
+    "@molde/adapter-google-docs": ["@molde/adapter-google-docs@workspace:packages/adapters/google-docs"],
+
+    "@molde/adapter-markdown": ["@molde/adapter-markdown@workspace:packages/adapters/markdown"],
+
+    "@molde/cli": ["@molde/cli@workspace:packages/tools/cli"],
+
+    "@molde/core": ["@molde/core@workspace:packages/core"],
+
+    "@molde/google-workspace": ["@molde/google-workspace@workspace:packages/tools/google-workspace"],
+  }
+}

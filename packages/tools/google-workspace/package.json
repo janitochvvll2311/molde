@@ -1,0 +1,35 @@
+{
+  "name": "@molde/google-workspace",
+  "version": "0.1.0",
+  "description": "Herramienta de extracción/publicación en Google Docs vía el CLI gws",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./gws": "./src/gws.mjs",
+    "./session": "./src/session.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "scripts": {
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@molde/adapter-google-docs": "^0.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "Juan Chávez",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janitochvvll2311/molde.git",
+    "directory": "packages/tools/google-workspace"
+  }
+}
