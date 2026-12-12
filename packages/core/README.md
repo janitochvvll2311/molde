@@ -18,6 +18,16 @@ const { blocks: rendered, diagnostics } = renderTemplate("EPIC", data, templates
 | `renderTemplate(id, data, templates, options?)` | Renderiza una plantilla contra `data` |
 | `diag(code, message, extra?)` | Crea un diagnóstico uniforme |
 
+## Lenguaje
+
+- `@foreach {{path}}` … `@endforeach`.
+- `@if {{path}}` … `@else` … `@endif` y `@unless {{path}}` … `@endunless`.
+- `@use ID` y `@use ID {{path}}`, `{{path:default}}`, `{{path:format YYYY.MM.DD}}`.
+- Contexto: `{{@this.path}}`, `{{@document.path}}`, `{{@index}}`, `{{@number}}`.
+
+Truthiness de los condicionales: `false`, `null`, `undefined`, `0`, `""` y `[]` son
+falsos; el resto es verdadero. Un objeto vacío es verdadero.
+
 ## IR
 
 El core intercambia bloques con los adaptadores. `meta` es opaco para el core; cada

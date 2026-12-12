@@ -177,3 +177,30 @@ test("no confunde un párrafo con pipe con una tabla", () => {
   expect(text(blocks[0])).toBe("Texto con | pipe");
   expect(blocks[1].type).toBe("rule");
 });
+
+test("renderiza condicionales importados de Markdown", () => {
+  const md = [
+    "@template T",
+    "",
+    "@if {{show}}",
+    "",
+    "Sí",
+    "",
+    "@else",
+    "",
+    "No",
+    "",
+    "@endif",
+    "",
+    "Inline @if {{show}}activo@endif.",
+    "",
+    "@endtemplate",
+  ].join("\n");
+  const set = parseTemplateSet(importMarkdown(md).blocks, []);
+  const yes = exportMarkdown(renderTemplate("T", { show: true }, set).blocks).markdown;
+  const no = exportMarkdown(renderTemplate("T", { show: false }, set).blocks).markdown;
+  expect(yes).toContain("Sí");
+  expect(yes).toContain("Inline activo.");
+  expect(no).toContain("No");
+  expect(no).not.toContain("activo");
+});

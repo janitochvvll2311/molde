@@ -52,8 +52,12 @@ trocear el texto en runs.
 ### Nodos de plantilla (salida de `parseTemplateSet`)
 
 ```js
-node.k = "static" | "inline" | "foreach" | "use" | "listFor" | "list" | "table"
+node.k = "static" | "inline" | "if" | "inlineIf" | "foreach" | "use" | "listFor" | "list" | "table"
 ```
+
+Contexto de render: `@this` (valor actual), `@this.path`, `@document` (dato raíz),
+`@document.path`, `@index` y `@number`. `@if`/`@unless` usan la truthiness del lenguaje:
+`false`, `null`, `undefined`, `0`, `""` y `[]` son falsos; el resto es verdadero.
 
 ### Set serializado
 

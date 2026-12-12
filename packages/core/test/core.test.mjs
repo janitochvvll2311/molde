@@ -330,7 +330,7 @@ test("diagnostica un foreach de bloque sin cierre", () => {
 
 test("diagnostica un @use inválido", () => {
   const diagnostics = [];
-  parseTemplateSet([p("@template T"), p("@use BAD"), p("@endtemplate")], diagnostics);
+  parseTemplateSet([p("@template T"), p("@use"), p("@endtemplate")], diagnostics);
   expect(diagnostics.some((d) => d.code === "INVALID_USE")).toBe(true);
 });
 
@@ -416,4 +416,159 @@ test("respeta escapes markdown en valores", () => {
   const { blocks } = renderTemplate("T", { x: "\\*no\\* \\`code\\`" }, set);
   expect(text(blocks[0])).toBe("*no* `code`");
   expect(blocks[0].runs.every((r) => (r.marks ?? []).length === 0)).toBe(true);
+});
+
+test("if de bloque con else y valor faltante", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@if {{show}}"),
+    p("Sí"),
+    p("@else"),
+    p("No"),
+    p("@endif"),
+    p("@endtemplate"),
+  ]);
+  expect(text(renderTemplate("T", { show: true }, set).blocks[0])).toBe("Sí");
+  expect(text(renderTemplate("T", { show: false }, set).blocks[0])).toBe("No");
+  expect(text(renderTemplate("T", {}, set).blocks[0])).toBe("No");
+});
+
+test("unless de bloque", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@unless {{show}}"),
+    p("No"),
+    p("@endunless"),
+    p("@endtemplate"),
+  ]);
+  expect(renderTemplate("T", { show: true }, set).blocks.length).toBe(0);
+  expect(text(renderTemplate("T", { show: false }, set).blocks[0])).toBe("No");
+});
+
+test("if de bloque anidado", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@if {{a}}"),
+    p("A"),
+    p("@if {{b}}"),
+    p("B"),
+    p("@else"),
+    p("C"),
+    p("@endif"),
+    p("@else"),
+    p("D"),
+    p("@endif"),
+    p("@endtemplate"),
+  ]);
+  expect(text(renderTemplate("T", { a: true, b: true }, set).blocks[0])).toBe("A");
+  expect(text(renderTemplate("T", { a: true, b: false }, set).blocks[0])).toBe("A");
+  expect(text(renderTemplate("T", { a: true, b: true }, set).blocks[1])).toBe("B");
+  expect(text(renderTemplate("T", { a: true, b: false }, set).blocks[1])).toBe("C");
+  expect(text(renderTemplate("T", { a: false }, set).blocks[0])).toBe("D");
+});
+
+test("if inline sin else", () => {
+  const set = parseTemplateSet([p("@template T"), p("Hola @if {{show}}sí@endif."), p("@endtemplate")]);
+  expect(text(renderTemplate("T", { show: true }, set).blocks[0])).toBe("Hola sí.");
+  expect(text(renderTemplate("T", { show: false }, set).blocks[0])).toBe("Hola.");
+});
+
+test("unless inline", () => {
+  const set = parseTemplateSet([p("@template T"), p("Hola @unless {{show}}no hay@endunless."), p("@endtemplate")]);
+  expect(text(renderTemplate("T", { show: true }, set).blocks[0])).toBe("Hola.");
+  expect(text(renderTemplate("T", { show: false }, set).blocks[0])).toBe("Hola no hay.");
+});
+
+test("if inline anidado", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("A@if {{a}}1@if {{b}}2@endif@endif"),
+    p("@endtemplate"),
+  ]);
+  expect(text(renderTemplate("T", { a: true, b: true }, set).blocks[0])).toBe("A12");
+  expect(text(renderTemplate("T", { a: true, b: false }, set).blocks[0])).toBe("A1");
+  expect(text(renderTemplate("T", { a: false }, set).blocks[0])).toBe("A");
+});
+
+test("truthiness del lenguaje de plantillas", () => {
+  const set = parseTemplateSet([p("@template T"), p("@if {{v}}T@endif"), p("@endtemplate")]);
+  const cases = [
+    [[], ""],
+    [{}, "T"],
+    [0, ""],
+    ["0", "T"],
+    ["", ""],
+    [[1], "T"],
+    [false, ""],
+    [true, "T"],
+    [null, ""],
+  ];
+  for (const [value, expected] of cases) {
+    const blocks = renderTemplate("T", { v: value }, set).blocks;
+    const actual = blocks.length ? text(blocks[0]) : "";
+    expect(actual, JSON.stringify(value)).toBe(expected);
+  }
+});
+
+test("@document y @this dentro de foreach", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@foreach {{items}}"),
+    p("{{@document.title}}/{{@this.name}}"),
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { blocks } = renderTemplate("T", { title: "Root", items: [{ name: "A" }, { name: "B" }] }, set);
+  expect(text(blocks[0])).toBe("Root/A");
+  expect(text(blocks[1])).toBe("Root/B");
+});
+
+test("diagnostica plantillas duplicadas", () => {
+  const diagnostics = [];
+  parseTemplateSet(
+    [p("@template T"), p("A"), p("@endtemplate"), p("@template T"), p("B"), p("@endtemplate")],
+    diagnostics,
+  );
+  expect(diagnostics.some((d) => d.code === "DUPLICATE_TEMPLATE")).toBe(true);
+});
+
+test("diagnostica un if de bloque sin cierre", () => {
+  const diagnostics = [];
+  parseTemplateSet([p("@template T"), p("@if {{x}}"), p("A"), p("@endtemplate")], diagnostics);
+  expect(diagnostics.some((d) => d.code === "UNCLOSED_IF")).toBe(true);
+});
+
+test("diagnostica un cierre de condicional incorrecto", () => {
+  const diagnostics = [];
+  parseTemplateSet([p("@template T"), p("@if {{x}}"), p("A"), p("@endunless"), p("@endtemplate")], diagnostics);
+  expect(diagnostics.some((d) => d.code === "MISMATCHED_END")).toBe(true);
+});
+
+test("diagnostica un if inline sin cierre", () => {
+  const diagnostics = [];
+  parseTemplateSet([p("@template T"), p("Hola @if {{x}}sí"), p("@endtemplate")], diagnostics);
+  expect(diagnostics.some((d) => d.code === "UNCLOSED_IF")).toBe(true);
+});
+
+test("rechaza @else inline con diagnóstico", () => {
+  const diagnostics = [];
+  parseTemplateSet([p("@template T"), p("Hola @if {{x}}a@else b@endif"), p("@endtemplate")], diagnostics);
+  expect(diagnostics.some((d) => d.code === "INLINE_ELSE")).toBe(true);
+});
+
+test("@use sin path pasa el @this actual", () => {
+  const set = parseTemplateSet([
+    p("@template ITEM"),
+    p("{{name}}"),
+    p("@endtemplate"),
+    p("@template LIST"),
+    p("@foreach {{items}}"),
+    p("@use ITEM"),
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { blocks, diagnostics } = renderTemplate("LIST", { items: [{ name: "A" }, { name: "B" }] }, set);
+  expect(diagnostics.length).toBe(0);
+  expect(text(blocks[0])).toBe("A");
+  expect(text(blocks[1])).toBe("B");
 });

@@ -167,6 +167,7 @@ export function parseTemplateSet(blocks, diagnostics = []) {
     }
     if (i >= blocks.length) diagnostics.push(diag("UNCLOSED_TEMPLATE", `La plantilla ${id} no tiene cierre`, { templateId: id }));
     i++;
+    if (templates[id]) diagnostics.push(diag("DUPLICATE_TEMPLATE", `La plantilla ${id} está duplicada`, { templateId: id }));
     templates[id] = parseNodes(body, id, diagnostics);
   }
   return templates;
@@ -206,9 +207,50 @@ function parseNodes(blocks, templateId, diagnostics) {
       }
     }
 
+    if (/^@(if|unless)\b/.test(text)) {
+      const m = text.match(/^@(if|unless)\s+\{\{(.+?)\}\}$/);
+      if (m) {
+        const negate = m[1] === "unless";
+        const path = m[2].trim();
+        let depth = 1;
+        let elseAt = -1;
+        let j = i + 1;
+        let closed = false;
+        while (j < blocks.length) {
+          const t = blockText(blocks[j]).trim();
+          if (/^@(if|unless)\b/.test(t)) depth++;
+          else if (/^@(endif|endunless)\s*$/.test(t)) {
+            depth--;
+            if (depth === 0) {
+              const expected = negate ? "@endunless" : "@endif";
+              if (!t.startsWith(expected)) diagnostics.push(diag("MISMATCHED_END", `Se esperaba ${expected}`, { templateId }));
+              closed = true;
+              break;
+            }
+          } else if (depth === 1 && /^@else\s*$/.test(t) && elseAt < 0) {
+            elseAt = j;
+          }
+          j++;
+        }
+        const end = closed ? j : blocks.length;
+        const thenEnd = elseAt >= 0 ? elseAt : end;
+        const otherwiseStart = elseAt >= 0 ? elseAt + 1 : end;
+        const then = parseNodes(blocks.slice(i + 1, thenEnd), templateId, diagnostics);
+        const otherwise = elseAt >= 0 ? parseNodes(blocks.slice(otherwiseStart, end), templateId, diagnostics) : [];
+        if (!closed) diagnostics.push(diag("UNCLOSED_IF", `Falta ${negate ? "@endunless" : "@endif"}`, { templateId }));
+        out.push({ k: "if", path, negate, then, otherwise });
+        i = closed ? j + 1 : blocks.length;
+        continue;
+      }
+    }
+
     if (/^@use\b/.test(text)) {
-      const m = text.match(/^@use\s+(\S+)\s+\{\{(.+?)\}\}$/);
-      if (m) { out.push({ k: "use", id: m[1], path: m[2].trim() }); i++; continue; }
+      const m = text.match(/^@use\s+(\S+)(?:\s+\{\{(.+?)\}\})?$/);
+      if (m) {
+        out.push({ k: "use", id: m[1], ...(m[2] ? { path: m[2].trim() } : {}) });
+        i++;
+        continue;
+      }
       diagnostics.push(diag("INVALID_USE", `@use inválido: ${text}`, { templateId }));
       i++;
       continue;
@@ -240,7 +282,7 @@ function parseNodes(blocks, templateId, diagnostics) {
 function parseInlineBlock(block, diagnostics) {
   const runs = block.runs ?? [];
   const text = runs.map((r) => r.text ?? "").join("");
-  const res = parseInline(text, runs, 0, text.length, false, diagnostics);
+  const res = parseInline(text, runs, 0, text.length, [], diagnostics);
   return {
     k: "inline",
     type: block.type,
@@ -251,18 +293,21 @@ function parseInlineBlock(block, diagnostics) {
   };
 }
 
-function parseInline(text, runs, start, end, stopAtEnd, diagnostics) {
+function parseInline(text, runs, start, end, stops, diagnostics) {
   const segments = [];
   let i = start;
   let lit = start;
   const flush = (to) => {
     if (to > lit) segments.push({ k: "text", runs: sliceRuns(runs, lit, to) });
   };
+  const boundary = (index) => !/[A-Za-z0-9_]/.test(text[index] ?? "");
+  const stopHere = () => stops.find((word) => text.startsWith(word, i) && boundary(i + word.length));
 
   while (i < end) {
-    if (stopAtEnd && text.startsWith("@endforeach", i)) {
+    const stop = stopHere();
+    if (stop) {
       flush(i);
-      return { segments, next: i + "@endforeach".length, closed: true };
+      return { segments, next: i + stop.length, stop };
     }
     if (text.startsWith("@@", i)) { i += 2; continue; }
     if (text.startsWith("{{", i)) {
@@ -281,10 +326,28 @@ function parseInline(text, runs, start, end, stopAtEnd, diagnostics) {
       if (m) {
         flush(i);
         const bodyStart = i + m[0].length;
-        const res = parseInline(text, runs, bodyStart, end, true, diagnostics);
-        if (!res.closed) diagnostics.push(diag("UNCLOSED_FOREACH", "Falta @endforeach en un foreach inline"));
+        const res = parseInline(text, runs, bodyStart, end, ["@endforeach"], diagnostics);
+        if (res.stop !== "@endforeach") diagnostics.push(diag("UNCLOSED_FOREACH", "Falta @endforeach en un foreach inline"));
         segments.push({ k: "inlineFor", path: m[1].trim(), body: res.segments });
         i = res.next;
+        lit = i;
+        continue;
+      }
+    }
+    if (text.startsWith("@if", i) || text.startsWith("@unless", i)) {
+      const m = /^@(if|unless)\s+\{\{(.+?)\}\}/.exec(text.slice(i, end));
+      if (m) {
+        flush(i);
+        const bodyStart = i + m[0].length;
+        const thenRes = parseInline(text, runs, bodyStart, end, ["@endif", "@endunless"], diagnostics);
+        const expected = m[1] === "unless" ? "@endunless" : "@endif";
+        if (thenRes.stop === null) diagnostics.push(diag("UNCLOSED_IF", `Falta ${expected} en un condicional inline`));
+        else if (thenRes.stop !== expected) diagnostics.push(diag("MISMATCHED_END", `Se esperaba ${expected}`));
+        if (/@else\b/.test(text.slice(bodyStart, thenRes.next))) {
+          diagnostics.push(diag("INLINE_ELSE", "@else no está permitido en un condicional inline"));
+        }
+        segments.push({ k: "inlineIf", path: m[2].trim(), negate: m[1] === "unless", then: thenRes.segments, otherwise: [] });
+        i = thenRes.next;
         lit = i;
         continue;
       }
@@ -292,7 +355,7 @@ function parseInline(text, runs, start, end, stopAtEnd, diagnostics) {
     i++;
   }
   flush(end);
-  return { segments, next: end, closed: false };
+  return { segments, next: end, stop: null };
 }
 
 function directiveInRow(row, re) {
@@ -359,7 +422,10 @@ function getPath(data, path) {
 }
 
 function resolve(scope, path) {
-  if (path === "this") return scope.data;
+  if (path === "this" || path === "@this") return scope.data;
+  if (path.startsWith("@this.")) return getPath(scope.data, path.slice("@this.".length));
+  if (path === "@document") return scope.document;
+  if (path.startsWith("@document.")) return getPath(scope.document, path.slice("@document.".length));
   if (path === "@index") return scope.index;
   if (path === "@number") return scope.number;
   let s = scope;
@@ -369,6 +435,15 @@ function resolve(scope, path) {
     s = s.parent;
   }
   return undefined;
+}
+
+// Truthiness del lenguaje de plantillas: vacío/cero/false/null no cuentan.
+function isTruthy(value) {
+  if (value === false || value === null || value === undefined) return false;
+  if (typeof value === "number" && (value === 0 || Number.isNaN(value))) return false;
+  if (value === "") return false;
+  if (Array.isArray(value) && value.length === 0) return false;
+  return true;
 }
 
 // ---------------------------------------------------------------- normalización
@@ -407,12 +482,13 @@ function tidyTrailingPeriods(runs) {
 
 export function renderTemplate(templateId, data, templates, options = {}) {
   const diagnostics = [];
-  const ctx = { templates, diagnostics, stack: [templateId], maxDepth: options.maxDepth ?? 20 };
-  if (!templates[templateId]) {
+  const set = templates ?? {};
+  const ctx = { templates: set, diagnostics, stack: [templateId], maxDepth: options.maxDepth ?? 20 };
+  if (!set[templateId]) {
     diagnostics.push(diag("TEMPLATE_NOT_FOUND", `No existe la plantilla ${templateId}`, { templateId }));
     return { blocks: [], diagnostics };
   }
-  const blocks = renderNodes(templates[templateId], { data, parent: null, index: null, number: null }, templateId, ctx);
+  const blocks = renderNodes(set[templateId], { data, parent: null, index: null, number: null, document: data }, templateId, ctx);
   normalizeBlocks(blocks);
   while (blocks.length) {
     const last = blocks[blocks.length - 1];
@@ -437,6 +513,12 @@ function renderNodes(nodes, scope, templateId, ctx) {
       out.push(block);
       continue;
     }
+    if (node.k === "if") {
+      const truthy = isTruthy(resolve(scope, node.path));
+      const branch = node.negate ? !truthy : truthy;
+      out.push(...renderNodes(branch ? node.then : node.otherwise, scope, templateId, ctx));
+      continue;
+    }
     if (node.k === "foreach") {
       const list = resolve(scope, node.path);
       if (!Array.isArray(list)) {
@@ -444,12 +526,12 @@ function renderNodes(nodes, scope, templateId, ctx) {
         continue;
       }
       list.forEach((item, i) => {
-        out.push(...renderNodes(node.body, { data: item, parent: scope, index: i, number: i + 1 }, templateId, ctx));
+        out.push(...renderNodes(node.body, { data: item, parent: scope, index: i, number: i + 1, document: scope.document }, templateId, ctx));
       });
       continue;
     }
     if (node.k === "use") {
-      const value = resolve(scope, node.path);
+      const value = node.path ? resolve(scope, node.path) : scope.data;
       if (!ctx.templates[node.id]) {
         ctx.diagnostics.push(diag("TEMPLATE_NOT_FOUND", `No existe la plantilla ${node.id}`, { templateId: node.id }));
         continue;
@@ -459,7 +541,7 @@ function renderNodes(nodes, scope, templateId, ctx) {
         continue;
       }
       ctx.stack.push(node.id);
-      out.push(...renderNodes(ctx.templates[node.id], { data: value, parent: null, index: null, number: null }, node.id, ctx));
+      out.push(...renderNodes(ctx.templates[node.id], { data: value, parent: null, index: null, number: null, document: value }, node.id, ctx));
       ctx.stack.pop();
       continue;
     }
@@ -471,7 +553,7 @@ function renderNodes(nodes, scope, templateId, ctx) {
       }
       const items = [];
       list.forEach((item, i) => {
-        const child = { data: item, parent: scope, index: i, number: i + 1 };
+        const child = { data: item, parent: scope, index: i, number: i + 1, document: scope.document };
         for (const it of node.items) items.push({ ...it, blocks: renderNodes(it.blocks, child, templateId, ctx) });
       });
       out.push({ type: "list", kind: node.kind, ...(node.start ? { start: node.start } : {}), ...(node.meta ? { meta: node.meta } : {}), items });
@@ -499,7 +581,7 @@ function renderNodes(nodes, scope, templateId, ctx) {
             continue;
           }
           list.forEach((item, i) => {
-            const child = { data: item, parent: scope, index: i, number: i + 1 };
+            const child = { data: item, parent: scope, index: i, number: i + 1, document: scope.document };
             for (const row of r.rows) {
               rows.push({ cells: row.cells.map((c) => ({ blocks: renderNodes(c.blocks, child, templateId, ctx), ...(c.meta ? { meta: c.meta } : {}) })), ...(row.meta ? { meta: row.meta } : {}) });
             }
@@ -542,6 +624,12 @@ function renderSegments(segments, scope, templateId, ctx) {
       runs.push(...mdRuns(text, seg.marks ?? [], seg.meta));
       continue;
     }
+    if (seg.k === "inlineIf") {
+      const truthy = isTruthy(resolve(scope, seg.path));
+      const branch = seg.negate ? !truthy : truthy;
+      runs.push(...renderSegments(branch ? seg.then : seg.otherwise, scope, templateId, ctx));
+      continue;
+    }
     if (seg.k === "inlineFor") {
       const list = resolve(scope, seg.path);
       if (!Array.isArray(list)) {
@@ -549,7 +637,7 @@ function renderSegments(segments, scope, templateId, ctx) {
         continue;
       }
       list.forEach((item, i) => {
-        runs.push(...renderSegments(seg.body, { data: item, parent: scope, index: i, number: i + 1 }, templateId, ctx));
+        runs.push(...renderSegments(seg.body, { data: item, parent: scope, index: i, number: i + 1, document: scope.document }, templateId, ctx));
       });
     }
   }

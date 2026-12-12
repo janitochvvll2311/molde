@@ -124,10 +124,13 @@ Instalado como paquete, el comando es `molde` (equivale a los ejemplos anteriore
 
 - `@template ID` … `@endtemplate` (también se acepta `@start ID` … `@end ID`).
 - `@foreach {{path}}` … `@endforeach`, de bloque o inline.
+- `@if {{path}}` … `@else` … `@endif` (bloque) e `@if {{path}}` … `@endif` inline.
+- `@unless {{path}}` … `@endunless` (bloque o inline). `@else` inline no está permitido.
 - `{{path}}`, `{{path:default}}`, `{{path:format YYYY.MM.DD}}`.
-- `@use ID {{path}}` para reutilizar plantillas.
+- `@use ID` (pasa el `@this` actual) y `@use ID {{path}}` para reutilizar plantillas.
 - Filas de tabla: `@foreach` en una fila y `@endforeach` en otra; las filas intermedias se repiten.
-- Variables especiales: `{{this}}`, `{{@index}}`, `{{@number}}`.
+- Variables especiales: `{{this}}`, `{{@this}}`, `{{@this.path}}`, `{{@document.path}}`, `{{@index}}`, `{{@number}}`.
+- Truthiness de `@if`/`@unless`: `false`, `null`, `undefined`, `0`, `""` y `[]` son falsos; el resto es verdadero (un objeto vacío es verdadero).
 - Default faltante: warning + texto default.
 - `@@` escapa una arroba literal (`@@foreach` → `@foreach`, no itera).
 - Los valores de datos se interpretan como Markdown inline: `**negrita**`, `*itálica*`, `~~tachado~~`, `` `código` ``, `[texto](url)` y `<u>subrayado</u>`.
