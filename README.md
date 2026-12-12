@@ -126,6 +126,7 @@ Instalado como paquete, el comando es `molde` (equivale a los ejemplos anteriore
 - `@foreach {{path}}` … `@endforeach`, de bloque o inline.
 - `@if {{path}}` … `@else` … `@endif` (bloque) e `@if {{path}}` … `@endif` inline.
 - `@unless {{path}}` … `@endunless` (bloque o inline). `@else` inline no está permitido.
+- Las directivas `@…` ocupan su propia línea y no necesitan línea en blanco alrededor.
 - `{{path}}`, `{{path:default}}`, `{{path:format YYYY.MM.DD}}`.
 - `@use ID` (pasa el `@this` actual) y `@use ID {{path}}` para reutilizar plantillas.
 - Filas de tabla: `@foreach` en una fila y `@endforeach` en otra; las filas intermedias se repiten.

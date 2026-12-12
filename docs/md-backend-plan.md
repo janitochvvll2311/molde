@@ -68,6 +68,8 @@ y se guardan en `meta.md.align` para reexportar igual.
 ### 2.4 Reglas de bloque del template
 
 - `@template EPIC` y `@endtemplate` son párrafos propios.
+- Las líneas que empiezan con una directiva (`@if`, `@else`, `@endif`, `@foreach`,
+  `@use`, etc.) también son bloques propios: no requieren línea en blanco.
 - Entre `@foreach` y la lista puede haber línea en blanco: no afecta.
 - La lista de un solo bloque dentro de `@foreach` se convierte en `listFor`.
 - `---` antes de `@endtemplate` se importa como `rule` (es un separador real del template).

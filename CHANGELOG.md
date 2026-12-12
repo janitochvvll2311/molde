@@ -12,6 +12,7 @@ El proyecto sigue [SemVer](https://semver.org/lang/es/).
 - Contexto `@document`, `@this`, `@this.path`, `@index` y `@number`.
 - Truthiness del lenguaje de plantillas y diagnóstico `INLINE_ELSE`.
 - Diagnóstico `DUPLICATE_TEMPLATE`.
+- Las directivas de plantilla ocupan su propia línea sin exigir líneas en blanco.
 - Soporte de tablas GFM sin pipe inicial (`a | b` + `--- | ---`).
 - Timeout configurable para `gws` (`MOLDE_GWS_TIMEOUT_MS`, 120 s por defecto).
 - Validación del CLI con contexto para templates, meta, data y blocks.

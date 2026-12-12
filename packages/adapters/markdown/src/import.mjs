@@ -153,13 +153,20 @@ function joinLines(lines) {
   return out;
 }
 
+const TEMPLATE_DIRECTIVE = /^@(template|endtemplate|start|end|foreach|endforeach|if|else|endif|unless|endunless|use)\b/;
+
+function isTemplateDirective(line) {
+  return TEMPLATE_DIRECTIVE.test(line.trim());
+}
+
 function startsBlock(line) {
   return (
     /^\s*$/.test(line) ||
     !!headingLevel(line) ||
     isRule(line) ||
     isListMarker(line) ||
-    /^```/.test(line)
+    /^```/.test(line) ||
+    isTemplateDirective(line)
   );
 }
 
@@ -190,6 +197,12 @@ export function importMarkdown(source) {
       if (i < lines.length) i++;
       diagnostics.push({ code: "CODE_BLOCK_AS_TEXT", message: `Bloque de código${lang ? ` (${lang})` : ""} importado como texto plano` });
       blocks.push({ type: "paragraph", runs: [{ text: body.join("\n"), marks: [] }] });
+      continue;
+    }
+
+    if (isTemplateDirective(line)) {
+      blocks.push({ type: "paragraph", runs: paragraphRuns(line.trim()) });
+      i++;
       continue;
     }
 

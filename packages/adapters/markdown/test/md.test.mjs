@@ -204,3 +204,21 @@ test("renderiza condicionales importados de Markdown", () => {
   expect(no).toContain("No");
   expect(no).not.toContain("activo");
 });
+
+test("las directivas no necesitan líneas en blanco", () => {
+  const md = [
+    "@template T",
+    "@if {{show}}",
+    "Sí",
+    "@else",
+    "No",
+    "@endif",
+    "@endtemplate",
+  ].join("\n");
+  const { blocks, diagnostics } = importMarkdown(md);
+  expect(diagnostics.length).toBe(0);
+  const set = parseTemplateSet(blocks, []);
+  expect(Object.keys(set)).toEqual(["T"]);
+  expect(exportMarkdown(renderTemplate("T", { show: true }, set).blocks).markdown.trim()).toBe("Sí");
+  expect(exportMarkdown(renderTemplate("T", { show: false }, set).blocks).markdown.trim()).toBe("No");
+});
