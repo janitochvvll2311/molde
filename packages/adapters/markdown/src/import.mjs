@@ -193,13 +193,20 @@ export function importMarkdown(source) {
       continue;
     }
 
-    if (/^\s*\|/.test(line) && isTableSeparator(lines[i + 1] ?? "")) {
-      const header = splitRow(line);
-      const sep = splitRow(lines[i + 1]);
+    const separator = lines[i + 1] ?? "";
+    const headerCells = splitRow(line);
+    const separatorCells = splitRow(separator);
+    const tableShape =
+      (line.includes("|") || separator.includes("|")) &&
+      headerCells.length === separatorCells.length &&
+      isTableSeparator(separator);
+    if (tableShape) {
+      const header = headerCells;
+      const sep = separatorCells;
       const align = sep.map(alignOf);
       i += 2;
       const rows = [{ cells: header.map((c) => ({ blocks: [{ type: "paragraph", runs: paragraphRuns(c) }] })) }];
-      while (i < lines.length && /^\s*\|/.test(lines[i])) {
+      while (i < lines.length && lines[i].includes("|") && !startsBlock(lines[i])) {
         const cells = splitRow(lines[i]);
         while (cells.length < header.length) cells.push("");
         rows.push({ cells: cells.slice(0, header.length).map((c) => ({ blocks: [{ type: "paragraph", runs: paragraphRuns(c) }] })) });

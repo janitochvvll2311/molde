@@ -1,7 +1,7 @@
 {
   "listKinds": {
-    "kix.pglu6r25zlix": "checkbox",
-    "kix.vxnm3kn23ga0": "checkbox",
-    "kix.cd23rsxzb8cb": "disc"
+    "kix.example-checkbox-1": "checkbox",
+    "kix.example-checkbox-2": "checkbox",
+    "kix.example-disc": "disc"
   }
 }

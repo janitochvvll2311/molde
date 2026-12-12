@@ -40,7 +40,8 @@ examples/
   templates.md                  template EPIC/STORY de ejemplo
   proposal.json                 datos de ejemplo con varios epics
   epic.json                     datos de un epic para renderizar EPIC
-  meta.json                     listKinds para importar desde Docs
+  meta.json                     listKinds de ejemplo (IDs ficticios)
+  README.md                     guía de los ejemplos
 docs/
   architecture.md               niveles, contrato del IR y sesión de Docs
   md-backend-plan.md            diseño del backend Markdown
@@ -155,6 +156,15 @@ bun publish --recursive --access public
 `bun publish --recursive` publica en orden de dependencias y omite el root privado y las
 versiones ya publicadas. La autenticación se toma de `NPM_CONFIG_TOKEN` o de un `.npmrc`
 con `_authToken`.
+
+## Contribuir
+
+Lee `CONTRIBUTING.md`. Para reportar vulnerabilidades, usa `SECURITY.md` y no abras un
+issue público.
+
+## Changelog
+
+Las notas de cada versión están en `CHANGELOG.md` y en las releases de GitHub.
 
 ## Licencia
 

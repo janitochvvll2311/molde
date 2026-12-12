@@ -136,3 +136,32 @@ test("importa un párrafo vacío con borde inferior como regla", () => {
   const { blocks } = importTab(tabOf([el]), {});
   expect(blocks[0].type).toBe("rule");
 });
+
+test("convierte marcas de estilo de Docs al IR", () => {
+  const textStyle = {
+    bold: true,
+    italic: true,
+    underline: true,
+    strikethrough: true,
+    link: { url: "https://example.com" },
+    foregroundColor: { color: { rgbColor: { red: 17 / 255, green: 34 / 255, blue: 51 / 255 } } },
+    fontSize: { magnitude: 13, unit: "PT" },
+  };
+  const el = {
+    startIndex: 1,
+    paragraph: {
+      paragraphStyle: { namedStyleType: "NORMAL_TEXT" },
+      elements: [{ startIndex: 1, endIndex: 6, textRun: { content: "Hola\n", textStyle } }],
+    },
+  };
+  const { blocks } = importTab(tabOf([el]), {});
+  expect(blocks[0].runs[0].marks).toEqual([
+    { type: "bold" },
+    { type: "italic" },
+    { type: "underline" },
+    { type: "strike" },
+    { type: "link", href: "https://example.com" },
+    { type: "color", value: "#112233" },
+    { type: "fontSize", pt: 13 },
+  ]);
+});

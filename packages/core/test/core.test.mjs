@@ -316,3 +316,104 @@ test("default con dos puntos escapados", () => {
   const { blocks } = renderTemplate("T", {}, set);
   expect(text(blocks[0])).toBe("Uno:dos");
 });
+
+test("@start/@end funcionan como alias de template", () => {
+  const set = parseTemplateSet([p("@start T"), p("{{x}}"), p("@end T")]);
+  expect(Object.keys(set)).toEqual(["T"]);
+});
+
+test("diagnostica un foreach de bloque sin cierre", () => {
+  const diagnostics = [];
+  parseTemplateSet([p("@template T"), p("@foreach {{items}}"), p("x"), p("@endtemplate")], diagnostics);
+  expect(diagnostics.some((d) => d.code === "UNCLOSED_FOREACH")).toBe(true);
+});
+
+test("diagnostica un @use inválido", () => {
+  const diagnostics = [];
+  parseTemplateSet([p("@template T"), p("@use BAD"), p("@endtemplate")], diagnostics);
+  expect(diagnostics.some((d) => d.code === "INVALID_USE")).toBe(true);
+});
+
+test("diagnostica una fila de tabla sin @endforeach", () => {
+  const diagnostics = [];
+  const t = table(2, [row(cell(p("@foreach {{items}}")), cell(p("x")))]);
+  parseTemplateSet([p("@template T"), t, p("@endtemplate")], diagnostics);
+  expect(diagnostics.some((d) => d.code === "ROW_LOOP_UNCLOSED")).toBe(true);
+});
+
+test("diagnostica foreach de bloque sobre un no-array", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@foreach {{items}}"),
+    p("x"),
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { diagnostics } = renderTemplate("T", { items: "nope" }, set);
+  expect(diagnostics.some((d) => d.code === "FOREACH_NOT_ARRAY")).toBe(true);
+});
+
+test("diagnostica listFor sobre un no-array", () => {
+  const list = { type: "list", kind: "bullet", items: [{ blocks: [p("x")] }] };
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@foreach {{items}}"),
+    list,
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { diagnostics } = renderTemplate("T", { items: "nope" }, set);
+  expect(diagnostics.some((d) => d.code === "FOREACH_NOT_ARRAY")).toBe(true);
+});
+
+test("diagnostica rowGroup sobre un no-array", () => {
+  const t = table(2, [
+    row(cell(p("@foreach {{items}}")), cell(p("x"))),
+    row(cell(p("@endforeach")), cell(p(""))),
+  ]);
+  const set = parseTemplateSet([p("@template T"), t, p("@endtemplate")]);
+  const { diagnostics } = renderTemplate("T", { items: "nope" }, set);
+  expect(diagnostics.some((d) => d.code === "FOREACH_NOT_ARRAY")).toBe(true);
+});
+
+test("diagnostica foreach inline sobre un no-array", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("Hola @foreach {{items}}{{this}}@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { diagnostics } = renderTemplate("T", { items: "nope" }, set);
+  expect(diagnostics.some((d) => d.code === "FOREACH_NOT_ARRAY")).toBe(true);
+});
+
+test("diagnostica @use a una plantilla inexistente", () => {
+  const set = parseTemplateSet([p("@template A"), p("@use B {{this}}"), p("@endtemplate")]);
+  const { diagnostics } = renderTemplate("A", {}, set);
+  expect(diagnostics.some((d) => d.code === "TEMPLATE_NOT_FOUND")).toBe(true);
+});
+
+test("diagnostica una fecha sin valor", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{x:format YYYY}}"), p("@endtemplate")]);
+  const { diagnostics } = renderTemplate("T", {}, set);
+  expect(diagnostics.some((d) => d.code === "MISSING_PATH")).toBe(true);
+});
+
+test("diagnostica una variable sin default", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{x}}"), p("@endtemplate")]);
+  const { diagnostics } = renderTemplate("T", {}, set);
+  expect(diagnostics.some((d) => d.code === "MISSING_PATH")).toBe(true);
+});
+
+test("elimina el párrafo vacío final", () => {
+  const set = parseTemplateSet([p("@template T"), p("Hola"), p(""), p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", {}, set);
+  expect(blocks.length).toBe(1);
+  expect(text(blocks[0])).toBe("Hola");
+});
+
+test("respeta escapes markdown en valores", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{x}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", { x: "\\*no\\* \\`code\\`" }, set);
+  expect(text(blocks[0])).toBe("*no* `code`");
+  expect(blocks[0].runs.every((r) => (r.marks ?? []).length === 0)).toBe(true);
+});

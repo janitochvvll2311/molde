@@ -188,3 +188,69 @@ test("aplana listas anidadas al escribir en Docs", async () => {
   const inserts = session.batches.flat().filter((r) => r.insertText).map((r) => r.insertText.text);
   expect(inserts).toEqual(["A\n", "B\n"]);
 });
+
+test("aplica marcas de texto al escribir", async () => {
+  const session = fakeSession(docOf([{ startIndex: 1, endIndex: 11, paragraph: {} }]));
+  const block = {
+    type: "paragraph",
+    runs: [
+      {
+        text: "Hola",
+        marks: [
+          { type: "bold" },
+          { type: "italic" },
+          { type: "underline" },
+          { type: "strike" },
+          { type: "color", value: "#112233" },
+          { type: "fontSize", pt: 13 },
+        ],
+      },
+    ],
+  };
+  await writeBlocks(session, "tab-1", [block]);
+  const req = session.batches.flat().find((r) => r.updateTextStyle);
+  expect(req.updateTextStyle.textStyle.bold).toBe(true);
+  expect(req.updateTextStyle.textStyle.italic).toBe(true);
+  expect(req.updateTextStyle.textStyle.underline).toBe(true);
+  expect(req.updateTextStyle.textStyle.strikethrough).toBe(true);
+  expect(req.updateTextStyle.textStyle.foregroundColor.color.rgbColor).toEqual({
+    red: 17 / 255,
+    green: 34 / 255,
+    blue: 51 / 255,
+  });
+  expect(req.updateTextStyle.textStyle.fontSize).toEqual({ magnitude: 13, unit: "PT" });
+});
+
+test("un link manda sobre underline y color", async () => {
+  const session = fakeSession(docOf([{ startIndex: 1, endIndex: 11, paragraph: {} }]));
+  const block = {
+    type: "paragraph",
+    runs: [
+      {
+        text: "l",
+        marks: [
+          { type: "underline" },
+          { type: "color", value: "#ff0000" },
+          { type: "link", href: "https://x.y" },
+        ],
+      },
+    ],
+  };
+  await writeBlocks(session, "tab-1", [block]);
+  const req = session.batches.flat().find((r) => r.updateTextStyle);
+  expect(req.updateTextStyle.textStyle.link).toEqual({ url: "https://x.y" });
+  expect(req.updateTextStyle.textStyle.underline).toBeUndefined();
+  expect(req.updateTextStyle.textStyle.foregroundColor).toBeUndefined();
+});
+
+test("elimina el párrafo en blanco antes de una tabla", async () => {
+  const doc = docOf([
+    { startIndex: 1, endIndex: 11, paragraph: { elements: [{ textRun: { content: "Antes\n" } }] } },
+    { startIndex: 11, endIndex: 12, paragraph: { elements: [{ textRun: { content: "\n" } }] } },
+    { startIndex: 12, endIndex: 20, table: {} },
+  ]);
+  const session = fakeSession(doc);
+  await writeBlocks(session, "tab-1", []);
+  const req = session.batches.flat().find((r) => r.deleteContentRange);
+  expect(req.deleteContentRange.range).toEqual({ tabId: "tab-1", startIndex: 10, endIndex: 11 });
+});

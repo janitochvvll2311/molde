@@ -1,0 +1,28 @@
+name: Feature request
+description: Proponer una mejora o una nueva capacidad
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: ¿Qué necesidad o limitación motiva la propuesta?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+      description: ¿Cómo te gustaría que funcionara?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+  - type: markdown
+    attributes:
+      value: |
+        No propongas cambios de API pública o migraciones destructivas sin
+        discutirlos primero.

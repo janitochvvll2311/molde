@@ -1,0 +1,50 @@
+name: Bug
+description: Reportar un comportamiento incorrecto
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por reportar. No incluyas secretos, tokens ni documentos reales.
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción
+      description: ¿Qué ocurre y qué esperabas que ocurriera?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Molde
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: bun
+    attributes:
+      label: Versión de Bun
+      placeholder: 1.4.5
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Sistema operativo
+      placeholder: Linux, macOS, Windows...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs o salida relevante
+      render: shell

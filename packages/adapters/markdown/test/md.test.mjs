@@ -150,3 +150,30 @@ test("no exporta tablas vacías", () => {
   const { markdown } = exportMarkdown([{ type: "table", columns: 2, rows: [] }]);
   expect(markdown.trim()).toBe("");
 });
+
+test("importa code fences como texto plano con diagnóstico", () => {
+  const { blocks, diagnostics } = importMarkdown("```js\nconst x = 1;\n```");
+  expect(diagnostics[0].code).toBe("CODE_BLOCK_AS_TEXT");
+  expect(text(blocks[0])).toBe("const x = 1;");
+});
+
+test("diagnostica bloques no soportados al exportar", () => {
+  const { markdown, diagnostics } = exportMarkdown([{ type: "code", text: "x" }]);
+  expect(markdown.trim()).toBe("");
+  expect(diagnostics[0].code).toBe("MD_BLOCK_UNSUPPORTED");
+});
+
+test("importa tablas GFM sin pipe inicial", () => {
+  const { blocks } = importMarkdown("a | b\n--- | ---\n1 | 2");
+  expect(blocks[0].type).toBe("table");
+  expect(blocks[0].columns).toBe(2);
+  expect(text(blocks[0].rows[1].cells[0].blocks[0])).toBe("1");
+  expect(text(blocks[0].rows[1].cells[1].blocks[0])).toBe("2");
+});
+
+test("no confunde un párrafo con pipe con una tabla", () => {
+  const { blocks } = importMarkdown("Texto con | pipe\n---\n");
+  expect(blocks[0].type).toBe("paragraph");
+  expect(text(blocks[0])).toBe("Texto con | pipe");
+  expect(blocks[1].type).toBe("rule");
+});
