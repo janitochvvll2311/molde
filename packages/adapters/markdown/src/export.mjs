@@ -11,10 +11,10 @@ const escapeLineStart = (text) => text.replace(/^(#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s
 
 function wrap(text, mark) {
   if (!text) return text;
-  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
-  const [, lead, core, trail] = m;
+  const core = text.trim();
   if (!core) return text;
-  return `${lead}${mark(core)}${trail}`;
+  const start = text.indexOf(core);
+  return `${text.slice(0, start)}${mark(core)}${text.slice(start + core.length)}`;
 }
 
 function inline(runs, opts = {}) {

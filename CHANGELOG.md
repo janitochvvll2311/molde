@@ -5,6 +5,11 @@ El proyecto sigue [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Corregido
+
+- ReDoS polinómico en el colapso de puntos finales del core y en el ajuste de marcas
+  del exportador Markdown, detectado por CodeQL.
+
 ## [0.2.0] - 2026-12-12
 
 ### Añadido

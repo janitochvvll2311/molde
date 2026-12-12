@@ -477,7 +477,14 @@ function capitalizeFirstLetter(runs) {
 function tidyTrailingPeriods(runs) {
   const last = [...runs].reverse().find((r) => (r.text ?? "").trim());
   if (!last) return;
-  last.text = last.text.replace(/\s+\.$/, ".").replace(/\.{2,}$/, (m) => (m.length === 3 ? m : "."));
+  let text = last.text ?? "";
+  if (text.endsWith(".")) {
+    const end = text.length - 1;
+    let start = end;
+    while (start > 0 && /\s/.test(text[start - 1])) start--;
+    if (start < end) text = text.slice(0, start) + ".";
+  }
+  last.text = text.replace(/\.{2,}$/, (m) => (m.length === 3 ? m : "."));
 }
 
 export function renderTemplate(templateId, data, templates, options = {}) {

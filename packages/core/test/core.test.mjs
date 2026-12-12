@@ -658,3 +658,9 @@ test("if externo con foreach e if interno", () => {
   const off = renderTemplate("T", { show: false, items: [] }, set);
   expect(off.blocks.map(text)).toEqual(["C"]);
 });
+
+test("colapsa espacios largos antes de un punto final sin retroceso", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{texto}}"), p("@endtemplate")]);
+  const { blocks } = renderTemplate("T", { texto: `hola${" ".repeat(20000)}.` }, set);
+  expect(text(blocks[0])).toBe("Hola.");
+});

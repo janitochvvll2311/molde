@@ -222,3 +222,12 @@ test("las directivas no necesitan líneas en blanco", () => {
   expect(exportMarkdown(renderTemplate("T", { show: true }, set).blocks).markdown.trim()).toBe("Sí");
   expect(exportMarkdown(renderTemplate("T", { show: false }, set).blocks).markdown.trim()).toBe("No");
 });
+
+test("conserva espacios extremos al aplicar marcas sin retroceso", () => {
+  const long = " ".repeat(20000);
+  const { markdown, diagnostics } = exportMarkdown([
+    { type: "paragraph", runs: [{ text: `${long}hola${long}`, marks: [{ type: "bold" }] }] },
+  ]);
+  expect(diagnostics.length).toBe(0);
+  expect(markdown).toBe(`${long}**hola**${long}\n`);
+});
