@@ -1,6 +1,6 @@
 {
   "name": "@molde/adapter-google-docs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Adaptador de entrada/salida Google Docs (sin transporte) para @molde/core",
   "type": "module",
   "exports": {
@@ -21,10 +21,10 @@
     "test": "bun test"
   },
   "peerDependencies": {
-    "@molde/core": "^0.1.0"
+    "@molde/core": "^0.2.0"
   },
   "devDependencies": {
-    "@molde/core": "^0.1.0"
+    "@molde/core": "^0.2.0"
   },
   "publishConfig": {
     "access": "public"

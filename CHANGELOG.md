@@ -5,6 +5,8 @@ El proyecto sigue [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Añadido
 
 - Condicionales `@if`/`@else`/`@endif` y `@unless`/`@endunless` de bloque e inline.
@@ -20,6 +22,7 @@ El proyecto sigue [SemVer](https://semver.org/lang/es/).
 - Test de contenido de los paquetes publicables, sin tests, ejemplos ni secretos.
 - `CONTRIBUTING.md`, `SECURITY.md`, plantillas de issues/PR, CODEOWNERS y Dependabot.
 - Guía de ejemplos y IDs `listKinds` ficticios.
+- 119 tests con `bun:test` y cobertura de líneas cercana al 99%.
 
 ### Corregido
 
@@ -53,5 +56,6 @@ Primera versión estable.
 - Mezcla de listas de distinto tipo en Markdown.
 - Aplanado de listas anidadas al exportar a Docs sin generar bullets vacíos.
 
-[Unreleased]: https://github.com/janitochvvll2311/molde/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/janitochvvll2311/molde/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/janitochvvll2311/molde/releases/tag/v0.2.0
 [0.1.0]: https://github.com/janitochvvll2311/molde/releases/tag/v0.1.0

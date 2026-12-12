@@ -20,10 +20,11 @@ function run(...args) {
   };
 }
 
-test("version", () => {
+test("version", async () => {
+  const pkg = await Bun.file(`${root}packages/tools/cli/package.json`).json();
   const result = run("version");
   expect(result.code).toBe(0);
-  expect(result.out).toContain("molde 0.1.0");
+  expect(result.out).toContain(`molde ${pkg.version}`);
 });
 
 test("help global y por comando", () => {
