@@ -572,3 +572,89 @@ test("@use sin path pasa el @this actual", () => {
   expect(text(blocks[0])).toBe("A");
   expect(text(blocks[1])).toBe("B");
 });
+
+test("@index y @number usan el loop más interno", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@foreach {{groups}}"),
+    p("G{{@number}}/{{@index}}: @foreach {{items}}{{@number}}-{{@index}}={{name}} @endforeach"),
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { blocks } = renderTemplate("T", { groups: [{ items: [{ name: "a" }, { name: "b" }] }, { items: [{ name: "c" }] }] }, set);
+  expect(text(blocks[0])).toBe("G1/0: 1-0=a 2-1=b ");
+  expect(text(blocks[1])).toBe("G2/1: 1-0=c ");
+});
+
+test("@unless de bloque con else", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@unless {{show}}"),
+    p("No"),
+    p("@else"),
+    p("Sí"),
+    p("@endunless"),
+    p("@endtemplate"),
+  ]);
+  expect(text(renderTemplate("T", { show: true }, set).blocks[0])).toBe("Sí");
+  expect(text(renderTemplate("T", { show: false }, set).blocks[0])).toBe("No");
+});
+
+test("@use sin path pasa el @this como documento", () => {
+  const set = parseTemplateSet([
+    p("@template ITEM"),
+    p("doc={{@document.name}} item={{@this.name}}"),
+    p("@endtemplate"),
+    p("@template T"),
+    p("@foreach {{items}}"),
+    p("@use ITEM"),
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { blocks, diagnostics } = renderTemplate("T", { items: [{ name: "A" }] }, set);
+  expect(diagnostics.length).toBe(0);
+  expect(text(blocks[0])).toBe("Doc=A item=A");
+});
+
+test("@use con @document pasa la raíz", () => {
+  const set = parseTemplateSet([
+    p("@template ITEM"),
+    p("doc={{@document.title}}"),
+    p("@endtemplate"),
+    p("@template T"),
+    p("@foreach {{items}}"),
+    p("@use ITEM {{@document}}"),
+    p("@endforeach"),
+    p("@endtemplate"),
+  ]);
+  const { blocks, diagnostics } = renderTemplate("T", { title: "Root", items: [{}] }, set);
+  expect(diagnostics.length).toBe(0);
+  expect(text(blocks[0])).toBe("Doc=Root");
+});
+
+test("@this en la raíz apunta al documento", () => {
+  const set = parseTemplateSet([p("@template T"), p("{{@this.name}}"), p("@endtemplate")]);
+  expect(text(renderTemplate("T", { name: "Root" }, set).blocks[0])).toBe("Root");
+});
+
+test("if externo con foreach e if interno", () => {
+  const set = parseTemplateSet([
+    p("@template T"),
+    p("@if {{show}}"),
+    p("@foreach {{items}}"),
+    p("@if {{on}}"),
+    p("A"),
+    p("@else"),
+    p("B"),
+    p("@endif"),
+    p("@endforeach"),
+    p("@else"),
+    p("C"),
+    p("@endif"),
+    p("@endtemplate"),
+  ]);
+  const on = renderTemplate("T", { show: true, items: [{ on: true }, { on: false }] }, set);
+  expect(on.blocks.map(text)).toEqual(["A", "B"]);
+  const off = renderTemplate("T", { show: false, items: [] }, set);
+  expect(off.blocks.map(text)).toEqual(["C"]);
+});

@@ -128,7 +128,7 @@ Instalado como paquete, el comando es `molde` (equivale a los ejemplos anteriore
 - `@unless {{path}}` … `@endunless` (bloque o inline). `@else` inline no está permitido.
 - Las directivas `@…` ocupan su propia línea y no necesitan línea en blanco alrededor.
 - `{{path}}`, `{{path:default}}`, `{{path:format YYYY.MM.DD}}`.
-- `@use ID` (pasa el `@this` actual) y `@use ID {{path}}` para reutilizar plantillas.
+- `@use ID` (pasa el `@this` actual como documento de la plantilla invocada) y `@use ID {{path}}` (pasa el valor resuelto). La plantilla invocada no ve el documento del llamador; para pasar la raíz usa `@use ID {{@document}}`.
 - Filas de tabla: `@foreach` en una fila y `@endforeach` en otra; las filas intermedias se repiten.
 - Variables especiales: `{{this}}`, `{{@this}}`, `{{@this.path}}`, `{{@document.path}}`, `{{@index}}`, `{{@number}}`.
 - Truthiness de `@if`/`@unless`: `false`, `null`, `undefined`, `0`, `""` y `[]` son falsos; el resto es verdadero (un objeto vacío es verdadero).
@@ -144,9 +144,9 @@ Instalado como paquete, el comando es `molde` (equivale a los ejemplos anteriore
 bun test
 ```
 
-Cubre core (foreach inline/anidado/de bloque, listas, tablas, `@use`, fechas, defaults y
-marcas), importación de Docs (anchos, estilos, listas), backend Markdown (import, render,
-round-trip) y el exportador de Docs con una sesión falsa, sin red.
+Cubre core (foreach inline/anidado/de bloque, condicionales, listas, tablas, `@use`, fechas,
+defaults y marcas), importación de Docs (anchos, estilos, listas), backend Markdown (import,
+render, round-trip) y el exportador de Docs con una sesión falsa, sin red.
 
 ## Publicación
 

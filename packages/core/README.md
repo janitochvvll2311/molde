@@ -22,7 +22,8 @@ const { blocks: rendered, diagnostics } = renderTemplate("EPIC", data, templates
 
 - `@foreach {{path}}` … `@endforeach`.
 - `@if {{path}}` … `@else` … `@endif` y `@unless {{path}}` … `@endunless`.
-- `@use ID` y `@use ID {{path}}`, `{{path:default}}`, `{{path:format YYYY.MM.DD}}`.
+- `@use ID` y `@use ID {{path}}`: la plantilla invocada recibe ese valor como `@document` y `@this`; no ve el documento del llamador.
+- `{{path}}`, `{{path:default}}`, `{{path:format YYYY.MM.DD}}`.
 - Contexto: `{{@this.path}}`, `{{@document.path}}`, `{{@index}}`, `{{@number}}`.
 
 Truthiness de los condicionales: `false`, `null`, `undefined`, `0`, `""` y `[]` son
