@@ -150,6 +150,24 @@ render, round-trip) y el exportador de Docs con una sesión falsa, sin red.
 
 ## Publicación
 
+La vía recomendada es **Trusted Publishing (OIDC)**, sin tokens de larga duración. El
+workflow `Publish` (`.github/workflows/publish.yml`) usa `npm publish` únicamente como
+cliente de publicación; el proyecto sigue siendo Bun-only.
+
+Configura una vez el publisher de cada paquete en npmjs.com con organización/usuario
+`janitochvvll2311`, repositorio `molde` y workflow `publish.yml`; o desde una terminal
+autenticada:
+
+```bash
+for p in core adapter-markdown adapter-google-docs google-workspace cli; do
+  npm trust github "@molde/$p" --file publish.yml --repo janitochvvll2311/molde --allow-publish
+done
+```
+
+Después ejecuta el workflow **Publish** desde GitHub Actions.
+
+Publicación local (requiere OTP o un token con bypass 2FA):
+
 ```bash
 bun install
 bun test

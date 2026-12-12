@@ -12,6 +12,8 @@ El proyecto sigue [SemVer](https://semver.org/lang/es/).
 - ReDoS polinómico en el colapso de puntos finales del core y en el ajuste de marcas
   del exportador Markdown, detectado por CodeQL.
 - CI fija las GitHub Actions por SHA y publica con permisos de solo lectura.
+- Workflow `Publish` con Trusted Publishing (OIDC) y procedencia npm, sin token de
+  larga duración.
 
 ## [0.2.0] - 2026-12-12
 
