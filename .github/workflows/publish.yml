@@ -24,6 +24,12 @@ jobs:
         run: |
           set -e
           for pkg in packages/core packages/adapters/markdown packages/adapters/google-docs packages/tools/google-workspace packages/tools/cli; do
-            echo "== $pkg =="
-            (cd "$pkg" && npm publish --access public --provenance)
+            name=$(jq -r .name "$pkg/package.json")
+            version=$(jq -r .version "$pkg/package.json")
+            echo "== $name@$version =="
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version ya está publicado"
+            else
+              (cd "$pkg" && npm publish --access public --provenance)
+            fi
           done
