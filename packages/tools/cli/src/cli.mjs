@@ -44,8 +44,50 @@ const formatOf = () => {
   return format;
 };
 
-const readText = (file) => Bun.file(file).text();
-const readJson = async (file) => JSON.parse(await readText(file));
+const readText = async (file, label = "archivo") => {
+  try {
+    return await Bun.file(file).text();
+  } catch (error) {
+    throw new Error(`No pude leer ${label} (${file}): ${error.message}`);
+  }
+};
+
+const readJson = async (file, label = "JSON") => {
+  const text = await readText(file, label);
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${label} inválido (${file}): ${error.message}`);
+  }
+};
+
+const readTemplates = async (file) => {
+  const value = await readJson(file, "templates");
+  const set = value?.templates;
+  if (!set || typeof set !== "object" || Array.isArray(set)) {
+    throw new Error(`templates inválido (${file}): falta el objeto .templates`);
+  }
+  for (const [id, nodes] of Object.entries(set)) {
+    if (!Array.isArray(nodes)) throw new Error(`templates inválido (${file}): ${id} debe ser un arreglo`);
+  }
+  return set;
+};
+
+const readMeta = async (file) => {
+  const value = await readJson(file, "meta");
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`meta inválido (${file}): se esperaba un objeto`);
+  }
+  return value;
+};
+
+const readBlocks = async (file) => {
+  const value = await readJson(file, "blocks");
+  if (!Array.isArray(value?.blocks)) {
+    throw new Error(`blocks inválido (${file}): falta el arreglo .blocks`);
+  }
+  return value.blocks;
+};
 
 async function out(payload, file) {
   const json = JSON.stringify(payload, null, 2);
@@ -73,7 +115,7 @@ async function main() {
       const file = need("file");
       const outFile = optional("out");
       const { importMarkdown } = await import("@molde/adapter-markdown");
-      const source = await readText(file);
+      const source = await readText(file, "template Markdown");
       const { blocks, diagnostics } = importMarkdown(source);
       const templates = parseTemplateSet(blocks, diagnostics);
       await out({ version: 1, source: "md", file, templates, diagnostics }, outFile);
@@ -87,7 +129,7 @@ async function main() {
         import("@molde/adapter-google-docs"),
         import("@molde/google-workspace"),
       ]);
-      const meta = metaFile ? await readJson(metaFile) : {};
+      const meta = metaFile ? await readMeta(metaFile) : {};
       const doc = getDoc(docId);
       const tab = findTab(doc.tabs, tabName);
       if (!tab) throw new Error(`No encontré la pestaña ${tabName}`);
@@ -112,8 +154,8 @@ async function main() {
     const dataFile = need("data");
     const format = formatOf();
     const outFile = optional("out");
-    const set = (await readJson(templatesFile)).templates ?? {};
-    const data = await readJson(dataFile);
+    const set = await readTemplates(templatesFile);
+    const data = await readJson(dataFile, "data");
     const { blocks, diagnostics } = renderTemplate(id, data, set);
     if (format === "md") {
       const { exportMarkdown } = await import("@molde/adapter-markdown");
@@ -136,7 +178,7 @@ async function main() {
     const blocksFile = need("blocks");
     const outFile = optional("out");
     const { writeBlocks } = await import("@molde/google-workspace");
-    const { blocks } = await readJson(blocksFile);
+    const blocks = await readBlocks(blocksFile);
     const result = await writeBlocks(docId, tabId, blocks);
     await out(result, outFile);
     console.error(`bloques escritos: ${result.blocks} · batches: ${result.requests.length}`);
@@ -145,7 +187,7 @@ async function main() {
 
   if (command === "list") {
     const templatesFile = need("templates");
-    const set = (await readJson(templatesFile)).templates ?? {};
+    const set = await readTemplates(templatesFile);
     console.log(Object.keys(set).join("\n"));
     return;
   }

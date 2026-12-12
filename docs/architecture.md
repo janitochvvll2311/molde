@@ -74,6 +74,7 @@ interface DocsSession {
 
 `@molde/google-workspace` implementa la sesión sobre el CLI `gws` y
 aplica throttling. Esto permite probar el adaptador sin red y publicarlo sin el binario.
+Cada llamada a `gws` tiene un timeout (`MOLDE_GWS_TIMEOUT_MS`, 120 s por defecto).
 
 ## Publicación
 

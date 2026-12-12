@@ -8,7 +8,10 @@ El proyecto sigue [SemVer](https://semver.org/lang/es/).
 ### Añadido
 
 - Soporte de tablas GFM sin pipe inicial (`a | b` + `--- | ---`).
+- Timeout configurable para `gws` (`MOLDE_GWS_TIMEOUT_MS`, 120 s por defecto).
+- Validación del CLI con contexto para templates, meta, data y blocks.
 - Tests de rutas de error del core, estilos de Docs y bloques Markdown no soportados.
+- Test de contenido de los paquetes publicables, sin tests, ejemplos ni secretos.
 - `CONTRIBUTING.md`, `SECURITY.md`, plantillas de issues/PR, CODEOWNERS y Dependabot.
 - Guía de ejemplos y IDs `listKinds` ficticios.
 

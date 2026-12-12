@@ -64,3 +64,32 @@ test("import md, list y render md", async () => {
 
   Bun.spawnSync(["rm", "-f", templates, epic]);
 });
+
+test("rechaza templates inválidos con contexto", async () => {
+  const file = `${base}/molde-cli-invalid-${suffix}.json`;
+  await Bun.write(file, "{not json");
+  const broken = run("list", "--templates", file);
+  expect(broken.code).toBe(1);
+  expect(broken.err).toContain("templates inválido");
+
+  await Bun.write(file, '{"foo":[]}');
+  const missing = run("list", "--templates", file);
+  expect(missing.code).toBe(1);
+  expect(missing.err).toContain("falta el objeto .templates");
+
+  await Bun.write(file, '{"templates":{"T":{}}}');
+  const shape = run("list", "--templates", file);
+  expect(shape.code).toBe(1);
+  expect(shape.err).toContain("debe ser un arreglo");
+
+  Bun.spawnSync(["rm", "-f", file]);
+});
+
+test("rechaza blocks inválidos en write", async () => {
+  const file = `${base}/molde-cli-blocks-${suffix}.json`;
+  await Bun.write(file, '{"foo":[]}');
+  const result = run("write", "--doc", "x", "--tab", "y", "--blocks", file);
+  expect(result.code).toBe(1);
+  expect(result.err).toContain("falta el arreglo .blocks");
+  Bun.spawnSync(["rm", "-f", file]);
+});
