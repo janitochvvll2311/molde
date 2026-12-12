@@ -1,6 +1,6 @@
 {
   "name": "@molde/cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "CLI de Molde: import, list, render y write",
   "type": "module",
   "exports": {
@@ -19,10 +19,10 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@molde/adapter-google-docs": "^0.2.0",
-    "@molde/adapter-markdown": "^0.2.0",
-    "@molde/core": "^0.2.0",
-    "@molde/google-workspace": "^0.2.0"
+    "@molde/adapter-google-docs": "^0.2.1",
+    "@molde/adapter-markdown": "^0.2.1",
+    "@molde/core": "^0.2.1",
+    "@molde/google-workspace": "^0.2.1"
   },
   "publishConfig": {
     "access": "public"

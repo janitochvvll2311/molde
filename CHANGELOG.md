@@ -5,10 +5,13 @@ El proyecto sigue [SemVer](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
 ### Corregido
 
 - ReDoS polinómico en el colapso de puntos finales del core y en el ajuste de marcas
   del exportador Markdown, detectado por CodeQL.
+- CI fija las GitHub Actions por SHA y publica con permisos de solo lectura.
 
 ## [0.2.0] - 2026-12-12
 
@@ -61,6 +64,7 @@ Primera versión estable.
 - Mezcla de listas de distinto tipo en Markdown.
 - Aplanado de listas anidadas al exportar a Docs sin generar bullets vacíos.
 
-[Unreleased]: https://github.com/janitochvvll2311/molde/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/janitochvvll2311/molde/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/janitochvvll2311/molde/releases/tag/v0.2.1
 [0.2.0]: https://github.com/janitochvvll2311/molde/releases/tag/v0.2.0
 [0.1.0]: https://github.com/janitochvvll2311/molde/releases/tag/v0.1.0

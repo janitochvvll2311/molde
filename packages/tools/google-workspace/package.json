@@ -1,6 +1,6 @@
 {
   "name": "@molde/google-workspace",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Herramienta de extracción/publicación en Google Docs vía el CLI gws",
   "type": "module",
   "exports": {
@@ -20,7 +20,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@molde/adapter-google-docs": "^0.2.0"
+    "@molde/adapter-google-docs": "^0.2.1"
   },
   "publishConfig": {
     "access": "public"
