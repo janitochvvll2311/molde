@@ -2,7 +2,7 @@
 
 ## Versiones soportadas
 
-La rama `main` y la última versión publicada en npm (`0.1.x`).
+La rama `main` y la última versión publicada en npm (`0.2.x`).
 
 ## Reportar una vulnerabilidad
 
